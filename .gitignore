@@ -1,0 +1,17 @@
+AGENTS.md
+.agents/
+.codex/
+node_modules/
+dist/
+coverage/
+.playwright-mcp/
+playwright-report/
+test-results/
+web/playwright-report/
+web/test-results/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

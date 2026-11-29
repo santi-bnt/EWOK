@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(ewok_esp32_bridge C)
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+add_executable(test_bridge test_bridge.c ewok_bridge.c ../protocol/ewok_protocol.c)
+target_include_directories(test_bridge PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ../protocol)
+enable_testing()
+add_test(NAME esp32_transport_bridge COMMAND test_bridge)
