@@ -310,3 +310,7 @@ export class SafetyController {
     return this._state;
   }
 }
+
+export * from './motion';
+export * from './gait';
+export * from './kinematics';

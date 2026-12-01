@@ -30,13 +30,15 @@ void ewok_bridge_set_wifi(ewok_bridge_t *bridge, bool connected) {
     ewok_bridge_state_t before;
     if (bridge == NULL) return;
     before = current_state(bridge);
-    if (!connected && bridge->wifi_up && bridge->uart_up && bridge->callbacks.uart_write != NULL) {
+    if (!connected && bridge->wifi_up && bridge->uart_up && bridge->session_known &&
+        bridge->callbacks.uart_write != NULL) {
         ewok_frame_t frame;
         uint8_t wire[EWOK_MAX_FRAME_SIZE];
         size_t written = 0u;
         memset(&frame, 0, sizeof(frame));
         frame.version = EWOK_PROTOCOL_VERSION;
         frame.type = EWOK_MSG_COMMAND;
+        frame.session_id = bridge->current_session_id;
         frame.length = 1u;
         frame.payload[0] = EWOK_OP_DISARM;
         if (ewok_encode(&frame, wire, sizeof(wire), &written) &&
@@ -69,6 +71,8 @@ void ewok_bridge_set_uart(ewok_bridge_t *bridge, bool connected) {
         ewok_parser_init(&bridge->uart_parser);
         ewok_parser_init(&bridge->web_parser);
         bridge->parser_owner[0] = '\0';
+        bridge->session_known = false;
+        bridge->current_session_id = 0u;
     }
     notify_state(bridge, before);
 }
@@ -170,14 +174,24 @@ void ewok_bridge_uart_bytes(ewok_bridge_t *bridge, const char *peer_id,
                             const uint8_t *bytes, size_t length) {
     size_t i;
     ewok_frame_t frame;
-    if (bridge == NULL || bytes == NULL || !bridge->wifi_up || !bridge->uart_up ||
-        !authorize(bridge, peer_id)) return;
+    if (bridge == NULL || bytes == NULL || !bridge->uart_up) return;
     for (i = 0; i < length; ++i) {
         if (ewok_parser_feed(&bridge->uart_parser, bytes[i], &frame) &&
             (frame.version == EWOK_PROTOCOL_VERSION) &&
-            (frame.type == EWOK_MSG_ACK || frame.type == EWOK_MSG_NACK || frame.type == EWOK_MSG_STATUS) &&
-            bridge->callbacks.publish_frame != NULL) {
-            bridge->callbacks.publish_frame(bridge->context, peer_id, &frame);
+            (frame.type == EWOK_MSG_ACK || frame.type == EWOK_MSG_NACK || frame.type == EWOK_MSG_STATUS)) {
+            /* Epochs are monotonic; never roll the cache back on a delayed old ACK. */
+            if (frame.type == EWOK_MSG_STATUS && frame.session_id == 0u) {
+                bridge->session_known = false;
+                bridge->current_session_id = 0u;
+            } else if (frame.session_id != 0u &&
+                       (!bridge->session_known || frame.session_id >= bridge->current_session_id)) {
+                bridge->session_known = true;
+                bridge->current_session_id = frame.session_id;
+            }
+            if (bridge->wifi_up && authorize(bridge, peer_id) &&
+                bridge->callbacks.publish_frame != NULL) {
+                bridge->callbacks.publish_frame(bridge->context, peer_id, &frame);
+            }
         }
     }
 }

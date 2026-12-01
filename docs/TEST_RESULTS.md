@@ -1,35 +1,35 @@
 # Resultados verificables
 
-## 2026-11-29 — Inicio
+## 2026-12-01 — Continuación desde `c749388`
 
-- Inspección de workspace: repositorio en `main`, solo `LICENSE` en el árbol de trabajo.
-- No hay firmware, navegador, toolchain ni hardware configurados todavía.
-- Ninguna prueba ejecutada en esta fecha; se registrarán resultados al integrar módulos.
+### Control y protocolo
 
-## 2026-11-29 — Núcleo de control
+- `npm.cmd run test` en `packages/control`: **PASS**, 2 archivos, 15 pruebas.
+- `npm.cmd run typecheck` en `packages/control`: **PASS**.
+- Binario C portable `build/protocol-final/test_protocol.exe`: **PASS**, incluye parser, CRC y gate sesión/seguridad.
+- Binario C portable `build/bridge-v2/test_bridge.exe`: **PASS**.
+- En esta sesión `cmake`/`ctest` no están en `PATH`; se ejecutaron los binarios generados directamente. Resultados previos de CTest 1/1 por módulo constan en el historial de ejecución local; no se afirma nueva ejecución de CTest en esta sesión.
 
-- `npm.cmd test --prefix packages/control`: PASS, 1 archivo / 8 pruebas.
-- `npm.cmd run typecheck --prefix packages/control`: PASS.
-- Cobertura ejercita filtros, limitador, quintic blend, referencias de patas, límites y estado de seguridad, incluido latch de fallas; no mide tiempos en KL25.
-- Compilación de firmware C no ejecutable: `cmake` y `gcc` no están instalados/disponibles en este entorno.
-- Sin pruebas físicas; calibración, PWM y locomoción siguen sin validar.
+### Aplicación web
 
-## 2026-11-29 — Aplicación web y recorrido Playwright
+- Web: `format:check`, `lint`, `build`: **PASS** tras las gráficas Studio.
+- Playwright Chromium: **PASS 13/13** después del rediseño V2; incluye siete secciones, interlock/STOP, Studio y gráficas, diagrama eléctrico, mapeo responsive y cuerpo cuadrúpedo en escritorio/móvil.
+- Capturas verificadas: `artifacts/ewok-home-v2-desktop-final.png` (1440 px), `artifacts/ewok-home-v2-mobile-final.png` (390 px), además de capturas Diagnostics.
 
-- `npm.cmd run build --prefix web`: PASS; TypeScript y Vite, sin warnings.
-- `npm.cmd run test:e2e` en `web/`: PASS, 7 pruebas Chromium (navegación de 7 secciones, STOP/desarmado, 10 expresiones OLED, controles Studio/EMA, tema automático, simulación de pérdida/CRC/reconexión y overflow móvil).
-- Última ejecución luego de auditoría: `npm.cmd run test:e2e`: PASS, 9 pruebas Chromium; añadió bloqueo de movimiento hasta ARM y comando de mirada que ajusta cabeza, más navegación y diagnóstico simulados.
-- `npm.cmd run lint` en `web/`: PASS sin errores ni warnings.
-- `npm.cmd run format:check` en `web/`: PASS luego del formateo con Prettier.
-- `npm.cmd run build` en `web/`: PASS; TypeScript y Vite, sin warnings.
-- Última suite del núcleo: `npm.cmd test --prefix packages/control`: PASS, 8 pruebas; verifica −3 dB digital, estabilidad, desfases en oposición, overflow, interlock/FAULT enclavada y despacho atómico de secuencias.
-- Playwright revisó Home escritorio (1440 px), Home celular (390 px) y Studio escritorio; las capturas están en `artifacts/`.
-- Interacción probada en Studio: consigna de pata cambió a 12° y cutoff EMA a 6.0 Hz; ambos valores se reflejaron en pantalla.
-- Tema automático: con esquema oscuro emulado, el tema pasó a `dark` y guardó `auto` en localStorage.
-- Diagnóstico simulado: la pérdida de enlace, error CRC y reconexión modificaron los contadores y el registro local; siguen marcados como simulados.
-- STOP manual en Voice produjo estado “Parada simulada · desarmado”.
-- Sin errores de consola tras corregir favicon faltante. La API de voz física no se probó con micrófono; las frases manuales sí están disponibles.
-- Playwright requería descargar Chromium una vez; quedó instalado en el entorno local y no se almacena en el repositorio.
-- La primera ejecución con 9 workers expiró esperando `page.goto`; se quitó la dependencia de fuentes externas en el evento `load` y se limitó el paralelismo a 4 workers. La ejecución posterior pasó en 2.5 s.
-- Las pruebas Playwright ejercitan simulación local. No hay conexión web→ESP32→KL25 implementada ni hardware físico validado.
-- Los C tests del protocolo, gate KL25 y puente ESP32 están escritos pero no ejecutados: siguen faltando `cmake` y compilador C en el entorno.
+### Firmware
+
+- ESP32: PlatformIO `esp32dev` **PASS**, recompilado en esta revisión; 45,896 B RAM (14.0%), 792,729 B flash (60.5%). No flasheado ni probado en placa. Solo acepta STOP/DISARM. UI local HTTP Basic sobre AP WPA2; sin TLS ni MAC UART.
+- KL25: PlatformIO `frdm_kl25z` **PASS**, imagen ELF/BIN enlazada; RAM 9,497/16,384 B (58.0%), flash 36,700/131,072 B (28.0%). La primera pasada reveló que Mbed no provee su wrapper Watchdog en KL25Z; se corrigió a COP/SIM y el build incremental terminó PASS. Solo verificación de compilación, no temporización/reset físico.
+- Ninguno de los firmwares se probó en placa. No se probaron PWM, UART, I²C, OLED, watchdog real, consumo o movimiento.
+
+### Seguridad y limitaciones
+
+- La trama v2 y gate portable separan comandos por sesión/epoch y secuencia; pruebas comprueban rechazos y STOP/DISARM idempotentes.
+- La KL25 todavía inicia con epoch `0`, no tiene journal persistente anti-replay, calibración válida ni MAC de extremo a extremo. El gate permanece cerrado y los comandos de movimiento no aplican referencias.
+- Esto no constituye autenticación criptográfica completa ni solución final a replay después de reinicios. No se habilita movimiento físico remoto.
+- No validar locomoción por simulación.
+
+### Publicación
+
+- Workflow `.github/workflows/ci.yml` contiene jobs de núcleo/web/Playwright, C portable y builds de placas.
+- CI remoto, push, deployment y alias Vercel: **pendientes de ejecutar/verificar**.

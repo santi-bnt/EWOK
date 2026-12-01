@@ -20,6 +20,8 @@ typedef struct {
 typedef struct {
     bool armed;
     bool stopped;
+    bool session_valid;
+    uint64_t session_id;
     bool sequence_seen;
     uint16_t last_sequence;
     uint32_t last_valid_command_ms;
@@ -39,13 +41,15 @@ typedef enum {
 typedef struct {
     ewok_action_t action;
     ewok_nack_reason_t nack;
+    uint64_t active_session_id;
     uint16_t ack_sequence;
     int16_t joint_cdeg[EWOK_JOINT_COUNT];
     uint8_t expression;
     uint8_t move;
 } ewok_safety_result_t;
 
-void ewok_safety_init(ewok_safety_state_t *state);
+/* Pass a durably incremented, nonzero KL25 boot epoch. Zero fails closed. */
+bool ewok_safety_init(ewok_safety_state_t *state, uint64_t boot_epoch);
 /* Validates one CRC-checked frame. STOP and DISARM bypass sequence freshness by design. */
 ewok_safety_result_t ewok_safety_handle(ewok_safety_state_t *state,
                                        const ewok_safety_config_t *config,

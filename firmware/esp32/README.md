@@ -1,25 +1,50 @@
-# ESP32 transport bridge scaffold
+# EWOK ESP32 firmware
 
-This portable C99 module (`ewok_bridge.[ch]`) defines the transport boundary and is intended to be adapted to an ESP32 Wi-Fi/WebSocket and UART driver. It has no ESP-IDF/Arduino dependency yet, so the host-testable state and validation logic can be reviewed independently. It is not a flashable ESP32 firmware image.
+This is a PlatformIO Arduino target for a generic ESP32 Dev Module (esp32dev) using Espressif32 6.10.0. It integrates the portable EWOK protocol-v2 bridge and exposes a small same-origin diagnostics page on a provisioned WPA2 SoftAP.
 
-## Responsibilities
+## Build and flash
 
-- Track Wi-Fi and UART availability and report only the three transport states: Wi-Fi down, Wi-Fi up/UART down, ready.
-- Require the platform adapter's `authorize_peer` callback before parsing/retransmitting a web client's bytes or publishing controller frames. No secret, default password, token, or Wi-Fi credential is stored in this module.
-- Parse bounded protocol-v1 frames (length and CRC) and forward only recognized command types with structurally valid operation payloads. The KL25 remains the final authority for sequence freshness, calibration, arming, limits, and motion safety.
-- Parse UART replies and report only protocol-v1 ACK, NACK, and STATUS frames. The bridge does not create motion, PWM, joint references, calibration, or inferred robot state.
-- Write complete validated frames immediately through `uart_write`; this layer has no software command queue, so STOP does not wait behind a bridge-side animation queue. This is only transport ordering, not a guarantee of physical stop time.
+From the repository root:
 
-The adapter must implement bounded/nonblocking UART writes, real client authentication and authorization, rate limits, connection lifecycle, and correct mapping of browser identities to authenticated peers. CRC is not authentication. Call `ewok_bridge_peer_disconnected` on every authenticated WebSocket/session close to discard partial bytes even if a peer ID is reused. A Wi-Fi-down transition sends a best-effort immediate DISARM over UART when UART is still available; the KL25 watchdog remains the fallback if it is not. Reconnect never re-arms or replays bytes. While armed, the host must transmit fresh-sequence HEARTBEAT (`0x04`) frames before the KL25-configured timeout; the bridge validates and forwards these like other explicit commands.
+    $env:PLATFORMIO_CORE_DIR = "$PWD\firmware\esp32\.pio-core"
+    pio run -d firmware/esp32
+    pio run -d firmware/esp32 -t upload --upload-port COMx
 
-Parser state is bound to one peer at a time; changing peers discards any partial frame. UART or Wi-Fi loss resets partial parser state. The bridge does not queue while disconnected, and it does not replay old bytes after reconnect.
+The build target was tested with PlatformIO 6.2.0 and the Espressif32 6.10.0 toolchain. Flashing requires an attached, correctly identified ESP32 board and was not tested here. Do not assume esp32dev pin mappings match an unselected ESP32 module or WROVER board.
 
-## Browser transport constraint
+UART2 defaults in this target to GPIO16 RX and GPIO17 TX at 115200 baud, 8N1. These defaults are for a generic ESP32 DevKit only. Confirm the exact module pinout, board conflicts, KL25 UART pin map, voltage levels, and ground before wiring.
 
-An HTTPS-hosted application cannot assume a browser will allow fetch/WebSocket access to an ESP32's plain-HTTP local endpoint. Mixed-content rules, CORS, private-network permissions, and device trust vary by browser. Do not disable browser security. A production deployment still needs a verified transport design, such as a trusted secure endpoint on the local network or a same-origin/local companion bridge, and must be exercised on supported mobile and desktop browsers. Web mic APIs also generally require a secure context, so hosting the control app as plain HTTP on the ESP32 may break voice features.
+## Local network and provisioning
 
-No Wi-Fi mode, SSID, password, TLS certificate, UART pin, UART baud rate, or GPIO assignment is selected here. Those are platform and hardware integration decisions.
+No SSID, Wi-Fi password, or API token is compiled into the source. On first boot the firmware waits up to 30 seconds for a USB-serial provisioning command:
 
-## Host check
+\`\`\`text
+SETAP <ssid> <wpa2-password-12..63> <token-32..63>
+\`\`\`
 
-Build from this folder with CMake and CTest. `test_bridge.c` covers link-state transitions, unauthorized peer rejection, incremental frame parsing, client partial-frame cleanup, immediate STOP forwarding, best-effort DISARM on Wi-Fi loss, and authorized ACK reporting. It requires the portable protocol module in `../protocol`. Host tests do not verify ESP32 radio/TLS behavior, UART electrical compatibility, latency, or physical robot motion.
+Credentials are stored in ESP32 NVS. Input is not echoed. The AP starts only when all credentials pass the length checks. If setup times out, the bridge remains offline and remote motion remains disabled. Send ERASEAP over USB serial to erase NVS provisioning and reboot. Use unique credentials. NVS encryption, secure boot, flash encryption, and key rotation have not been configured; possession of the flash can expose provisioned credentials.
+
+The HTTP page and API are served from the AP itself, so local requests are same-origin and do not depend on browser access from Vercel HTTPS to a private HTTP device. HTTP Basic authentication uses the provisioned token. The AP is WPA2 protected, but HTTP is not TLS: Basic authentication is not end-to-end cryptographic authentication, the UART frame has CRC only, and secrets or commands are not MAC-protected between ESP32 and KL25. This is a local prototype transport, not a security-reviewed deployment. Voice APIs may be unavailable because a LAN HTTP origin is not always treated as a secure context.
+
+Endpoints:
+
+- GET /: local status page with STOP and DISARM requests.
+- GET /api/status: local link and counters, including the current KL25 session ID as a decimal string.
+- GET /api/events: bounded ACK/NACK/STATUS event queue.
+- POST /api/frame: one binary version-2 UART command frame, authenticated and CRC checked.
+
+The public Vercel app is not connected to this AP. Keep its simulation-only mode as the default. Do not weaken browser mixed-content, CORS, or private-network security to bridge the two origins.
+
+## Safety boundary
+
+EWOK_REMOTE_MOTION_ENABLED=0 is the PlatformIO default. The server adapter accepts only correctly framed STOP and DISARM requests. ARM, gait, expressions, and joint targets receive HTTP 423. STOP and DISARM remain available with epoch zero or a stale epoch so a lost session cache cannot mask an emergency request; the KL25 safety gate decides how to handle it. The status page always reports remote motion disabled and calibration invalid. These are deliberate fail-closed defaults, not missing calibration values.
+
+The KL25 remains the authority for persistent boot epoch, ARM, calibration, sequence freshness, joint bounds, trajectory control, watchdog, PWM and OLED. The ESP32 only transports commands and relays ACK/NACK/STATUS. It never writes PWM or OLED data.
+
+The AP allows one station. When its last connected station leaves, the bridge resets transport parsers and sends best-effort DISARM if UART is configured. Reconnection does not replay or re-arm. UART electrical loss is not directly observable from a transmit-only UART; the KL25 epoch is unknown until a valid ACK/NACK/STATUS arrives, and its watchdog remains the fallback if replies stop. The production timeout remains unvalidated.
+
+STOP is a logical request and does not guarantee immediate PWM disable or electrical power removal. Never use this prototype to actuate unvalidated hardware.
+
+## Host tests and target limits
+
+cmake -S firmware/esp32 -B build/bridge, build and CTest exercise the portable bridge. PlatformIO compiles the Arduino adapter for ESP32. Neither substitutes for testing WPA2 provisioning, authentication behavior, UART electrical compatibility, browser behavior, reboot/replay cases, current draw, latency, nor physical robot motion. No ESP32 board was attached during this build.

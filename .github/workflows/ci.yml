@@ -1,0 +1,68 @@
+name: EWOK CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  software:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            packages/control/package-lock.json
+      - name: Check control core
+        working-directory: packages/control
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+      - name: Check web app
+        working-directory: web
+        run: |
+          npm ci
+          npm run format:check
+          npm run lint
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+  portable-c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test KL25 protocol/safety
+        run: |
+          cmake -S firmware/protocol -B build/protocol
+          cmake --build build/protocol --parallel
+          ctest --test-dir build/protocol --output-on-failure
+      - name: Build and test ESP32 transport bridge
+        run: |
+          cmake -S firmware/esp32 -B build/bridge
+          cmake --build build/bridge --parallel
+          ctest --test-dir build/bridge --output-on-failure
+
+  board-firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PlatformIO
+        run: python -m pip install platformio
+      - name: Build FRDM-KL25Z
+        run: pio run -d firmware/kl25
+      - name: Build ESP32
+        run: pio run -d firmware/esp32

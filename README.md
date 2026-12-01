@@ -25,12 +25,14 @@ La KL25 es responsable de todo movimiento y seguridad local. La ESP32 gestiona t
 
 - Web: `cd web`, `npm install`, `npm run dev`; validaciones: `npm run lint`, `npm run build`, `npm run test:e2e`.
 - Núcleo: `cd packages/control`, `npm install`, `npm test`, `npm run typecheck`.
-- Firmware portable C: `cmake -S firmware/protocol -B build/protocol`, compilar y ejecutar CTest; el scaffold ESP32 se configura con `cmake -S firmware/esp32 -B build/esp32` y comparte el módulo de protocolo.
+- Protocolo y puente C: configurar/build/CTest en `firmware/protocol` y `firmware/esp32`.
+- Firmware ESP32: `pio run -d firmware/esp32` (target `esp32dev`; compilación verificada, sin flasheo).
+- Firmware FRDM-KL25Z: `pio run -d firmware/kl25` (target PlatformIO/Mbed; revisar el estado más reciente en `docs/TEST_RESULTS.md`).
 
 Consulta [PLANS.md](PLANS.md) para el avance y [docs/HARDWARE.md](docs/HARDWARE.md) para límites y asuntos pendientes.
 
 ## Seguridad y alcance
 
-Arranque desarmado, armado explícito, límites configurables por mecanismo, STOP prioritario, DISARM, watchdog y timeout. La reconexión no rearma. Los SG90 no proporcionan lectura angular externa. No se han validado pines, calibración, alimentación, movimiento ni mecánica física.
+Arranque desarmado, armado explícito, STOP prioritario, DISARM, watchdog y timeout. El ESP32 sirve una interfaz local WPA2; Vercel se mantiene en simulación y no se conecta al AP. El adapter no admite movimientos. KL25 inicia sin epoch persistente ni calibración y bloquea ARM. Los SG90 no proporcionan lectura angular externa. El pinout lógico está contrastado con NXP, pero conexiones, niveles, corriente, calibración, movimiento y mecánica no se han probado físicamente.
 
 No publiques secretos. El archivo local `AGENTS.md` contiene instrucciones internas y está excluido del repositorio.

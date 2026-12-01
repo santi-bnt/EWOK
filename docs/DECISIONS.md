@@ -31,3 +31,15 @@ Inicio desarmado. Desconexión/timeout cancela movimiento y exige rearme explíc
 ## D-008 — Geometría y calibración no asumidas
 
 Los límites mecánicos y offsets quedan configurables, pero sin valores de operación validados hasta medir el mecanismo ensamblado.
+
+## D-009 — EWOK V2 y articulaciones pasivas
+
+El gemelo distingue cinco consignas activas (cuatro caderas y giro de cabeza) de cuatro rodillas pasivas estimadas. El futuro modelo CAD V2 aportará nombres de nodo estables; EWOK_V1.glb no se usa como modelo de producción. Ninguna estimación de rodilla se presenta como medida.
+
+## D-010 — Interfaz local del ESP32
+
+El ESP32 sirve una interfaz local en su AP WPA2. El navegador carga esa interfaz desde el mismo origen para evitar depender de que una página HTTPS pública acceda por HTTP a una IP privada. La web pública de Vercel permanece en simulación; autenticación Basic por HTTP no equivale a TLS/MAC y el movimiento remoto sigue deshabilitado.
+
+## D-011 — Fallo cerrado de KL25 hasta aprovisionamiento
+
+El firmware de placa inicia con epoch cero y calibración inválida, por lo que ARM/SET_JOINTS/MOVE no puede habilitar actuadores. El núcleo de protocolo soporta binding a epoch persistente, pero aún falta integrar y probar un journal de flash con wear-leveling, recuperación de corte de energía y protección contra rollback, además del MAC de sesión. No habilitar operación física antes de esa integración.

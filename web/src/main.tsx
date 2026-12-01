@@ -26,6 +26,9 @@ import {
   Zap,
 } from 'lucide-react';
 import './style.css';
+import { ElectricalDiagram } from './ElectricalDiagram';
+import { StudioCharts } from './StudioCharts';
+import { ModelContractCard } from './twin/ModelContractCard';
 
 type Page = 'Home' | 'Play' | 'Personality' | 'Voice' | 'Studio' | 'Diagnostics' | 'Settings';
 type SpeechRecognitionLike = {
@@ -71,53 +74,67 @@ function Mascot({
   return (
     <div
       className={`mascot ${size} ${walking ? 'walking' : ''}`}
-      aria-label={`EWOK, expresión ${expression}`}
+      data-testid="ewok-v2-avatar"
+      aria-label={`EWOK cuadrúpedo V2, ilustración provisional, expresión ${expression}`}
       role="img"
     >
-      <div className="antenna">
+      <span className="mascot-provisional-label">ILUSTRACIÓN V2 · PROVISIONAL</span>
+      <div className="tail" aria-hidden="true">
         <i />
+        <span className="usb-c-port">
+          <b />
+        </span>
       </div>
-      <div className="ear ear-l" />
-      <div className="ear ear-r" />
-      <div className="head">
-        <div className="eye eye-l">{expression === 'Dormido' ? '—' : '•'}</div>
-        <div className="eye eye-r">
-          {expression === 'Dormido' ? '—' : expression === 'Guiño' ? '—' : '•'}
-        </div>
-        <div className={`mouth ${expression === 'Feliz' ? 'smile' : ''}`} />
-        <div className="cheek cheek-l" />
-        <div className="cheek cheek-r" />
+      <div className="leg leg-bl" aria-hidden="true">
+        <i className="upper-segment" />
+        <i className="passive-knee" />
+        <i className="lower-segment" />
+        <i className="flat-foot" />
       </div>
-      <div className="neck" />
+      <div className="leg leg-br" aria-hidden="true">
+        <i className="upper-segment" />
+        <i className="passive-knee" />
+        <i className="lower-segment" />
+        <i className="flat-foot" />
+      </div>
       <div className="body">
+        <span className="back-seam" />
         <span className="chest-dot" />
         <span className="body-mark">e</span>
+        <span className="body-trim" />
       </div>
-      <div className="leg leg-fl" />
-      <div className="leg leg-fr" />
-      <div className="leg leg-bl" />
-      <div className="leg leg-br" />
+      <div className="neck" aria-hidden="true" />
+      <div className="head" data-expression={expression}>
+        <div className="ear ear-l" />
+        <div className="ear ear-r" />
+        <div className="antenna">
+          <i />
+        </div>
+        <div className="oled-screen" data-expression={expression}>
+          <div className="eye eye-l">
+            <i />
+          </div>
+          <div className="eye eye-r">
+            <i />
+          </div>
+          <div className={`mouth ${expression === 'Feliz' ? 'smile' : ''}`} />
+        </div>
+      </div>
+      <div className="leg leg-fl" aria-hidden="true">
+        <i className="upper-segment" />
+        <i className="passive-knee" />
+        <i className="lower-segment" />
+        <i className="flat-foot" />
+      </div>
+      <div className="leg leg-fr" aria-hidden="true">
+        <i className="upper-segment" />
+        <i className="passive-knee" />
+        <i className="lower-segment" />
+        <i className="flat-foot" />
+      </div>
       <div className="shadow" />
     </div>
   );
-}
-function signalPaths(amplitude: number, frequency: number, cutoffHz: number) {
-  const fs = 50,
-    s = Math.sin((Math.PI * cutoffHz) / fs),
-    alpha = (2 * s) / (s + Math.sqrt(1 + s * s));
-  let filtered = 0;
-  const raw: string[] = [],
-    smooth: string[] = [];
-  for (let i = 0; i <= 100; i++) {
-    const x = amplitude * Math.sin((2 * Math.PI * frequency * i) / (fs * 2));
-    filtered += alpha * (x - filtered);
-    const px = i * 5,
-      py = 50 - x * 1.25,
-      fy = 50 - filtered * 1.25;
-    raw.push(`${i ? 'L' : 'M'}${px} ${py}`);
-    smooth.push(`${i ? 'L' : 'M'}${px} ${fy}`);
-  }
-  return [raw.join(' '), smooth.join(' ')];
 }
 function App() {
   const [page, setPage] = useState<Page>('Home'),
@@ -243,6 +260,8 @@ function App() {
         <button
           key={label}
           className={`nav-item ${page === label ? 'active' : ''}`}
+          aria-label={label}
+          aria-current={page === label ? 'page' : undefined}
           onClick={() => setPage(label)}
         >
           <Icon size={18} />
@@ -322,6 +341,9 @@ function App() {
                   {expression} · {motion}
                 </small>
               </div>
+              <small className="home-provisional-note">
+                Ilustración V2 provisional · simulación
+              </small>
             </div>
           </div>
           <div className="hero-bottom">
@@ -794,7 +816,6 @@ function App() {
       </div>
     </>
   );
-  const [rawSignal, filteredSignal] = signalPaths(amplitude, frequency, cutoff);
   const studio = (
     <>
       {pageHeading(
@@ -866,6 +887,7 @@ function App() {
           <label>
             Amplitud · {amplitude}°
             <input
+              aria-label="Amplitud de marcha"
               type="range"
               min="5"
               max="30"
@@ -876,6 +898,7 @@ function App() {
           <label>
             Frecuencia · {frequency.toFixed(1)} Hz
             <input
+              aria-label="Frecuencia de marcha"
               type="range"
               min="0.2"
               max="2"
@@ -886,10 +909,26 @@ function App() {
           </label>
           <label>
             Desfase entre patas
-            <select value={gait} onChange={(e) => setGait(e.target.value)}>
+            <select
+              aria-label="Patrón de marcha"
+              value={gait}
+              onChange={(e) => setGait(e.target.value)}
+            >
               <option value="trot">Trote diagonal</option>
               <option value="walk">Caminata secuencial</option>
             </select>
+          </label>
+          <label>
+            Filtro IIR · {cutoff.toFixed(1)} Hz
+            <input
+              aria-label="Frecuencia de corte del filtro IIR"
+              type="range"
+              min="0.2"
+              max="12"
+              step="0.2"
+              value={cutoff}
+              onChange={(e) => setCutoff(+e.target.value)}
+            />
           </label>
           <div className="wave">
             <div />
@@ -899,49 +938,21 @@ function App() {
             de locomoción
           </small>
         </section>
-        <section className="filter-card">
-          <div className="card-title">
-            <div>
-              <span className="eyebrow">SEÑAL DE REFERENCIA</span>
-              <h3>Suavidad del movimiento</h3>
-            </div>
-            <Activity size={18} />
-          </div>
-          <div className="signal-chart">
-            <svg
-              viewBox="0 0 500 100"
-              role="img"
-              aria-label="Comparación calculada entre señal original y filtrada"
-            >
-              <path d={rawSignal} className="line-original" />
-              <path d={filteredSignal} className="line-filtered" />
-            </svg>
-            <div className="chart-legend">
-              <span>
-                <i className="dot-copper" /> Orden sin filtrar
-              </span>
-              <span>
-                <i className="dot-sand" /> EMA filtrada
-              </span>
-            </div>
-          </div>
-          <label className="cutoff-control">
-            Frecuencia de corte · {cutoff.toFixed(1)} Hz
-            <input
-              aria-label="Frecuencia de corte del filtro EMA"
-              type="range"
-              min="0.2"
-              max="12"
-              step="0.2"
-              value={cutoff}
-              onChange={(e) => setCutoff(+e.target.value)}
-            />
-          </label>
-          <div className="filter-foot">
-            EMA de primer orden ilustrativa · fₛ = 50 Hz. No conectada al firmware.
-          </div>
-        </section>
       </div>
+      <StudioCharts
+        amplitude={amplitude}
+        frequency={frequency}
+        gait={gait === 'trot' ? 'trot' : 'walk'}
+        cutoff={cutoff}
+        centers={{
+          frontLeft: jointTargets[0],
+          frontRight: jointTargets[1],
+          rearLeft: jointTargets[2],
+          rearRight: jointTargets[3],
+          head: jointTargets[4],
+        }}
+      />
+      <ModelContractCard />
     </>
   );
   const diagnostics = (
@@ -1025,6 +1036,7 @@ function App() {
           </div>
         ))}
       </div>
+      <ElectricalDiagram />
       <section className="log-card">
         <div className="card-title">
           <div>

@@ -13,3 +13,9 @@
 - 2026-11-29: Studio ahora actualiza consignas simuladas por articulación y muestra señal EMA calculada con frecuencia de corte; tema automático sigue el sistema operativo.
 - 2026-11-29: Se agregó favicon EWOK, nombres accesibles a la navegación móvil y se elevó el tamaño de textos pequeños para mejorar lectura.
 - 2026-11-29: Los movimientos simulados ahora requieren ARM explícito; STOP permanece accesible. Las frases “mira a la izquierda/derecha” ajustan el ángulo ordenado de cabeza.
+- 2026-11-29: Studio ahora muestra respuesta temporal y frecuencial del IIR y curvas coordinadas de referencia, velocidad y aceleración. Los gráficos usan el núcleo de control y conservan la etiqueta de simulación, sin aplicar filtrado extra a la marcha.
+- 2026-11-29: Diagnostics incorpora mapa eléctrico interactivo por capa con presupuesto de corriente editable; valores eléctricos faltantes aparecen como desconocidos y se advierte no alimentar los servos desde la KL25.
+- 2026-11-29: Diagnostics incorpora un mapa eléctrico interactivo por capas con presupuesto editable y advertencias. Se mantienen siete secciones y se marca el modo como simulado/preliminar; los pines del ESP32 quedan pendientes por variante de placa.
+- 2026-11-29: La navegación móvil recibió nombres accesibles para iconos sin texto y se revisó el mapa en escritorio y móvil; se corrige compresión del cálculo de corriente en tablet.
+- 2026-12-01: El avatar de Home/Play ahora representa la silueta V2 cuadrúpeda baja y alargada: cinco articulaciones activas conceptuales, rodillas pasivas esquemáticas, pies planos, OLED monocroma y cola USB-C. Lleva etiqueta de ilustración provisional; no usa CAD ni el GLB histórico.
+- 2026-12-01: La etiqueta de ilustración V2 se mantiene legible en Home móvil dentro del rótulo de EWOK; la vista conserva el estado explícito de simulación.

@@ -39,6 +39,8 @@ typedef struct {
     void *context;
     bool wifi_up;
     bool uart_up;
+    bool session_known;
+    uint64_t current_session_id;
     char parser_owner[EWOK_BRIDGE_CLIENT_ID_MAX + 1u];
     ewok_parser_t web_parser;
     ewok_parser_t uart_parser;

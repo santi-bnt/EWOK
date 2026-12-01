@@ -4,6 +4,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#define SESSION_A UINT64_C(0x0102030405060708)
+#define SESSION_B UINT64_C(0x0102030405060709)
+
 typedef struct {
     uint8_t uart[EWOK_MAX_FRAME_SIZE];
     size_t uart_length;
@@ -27,7 +30,7 @@ static bool uart_write(void *context, const uint8_t *bytes, size_t length) {
 static void publish(void *context, const char *peer_id, const ewok_frame_t *frame) {
     fixture_t *f = (fixture_t *)context;
     assert(strcmp(peer_id, "authorized-test-peer") == 0);
-    assert(frame->type == EWOK_MSG_ACK);
+    assert(frame->type == EWOK_MSG_ACK || frame->type == EWOK_MSG_NACK);
     ++f->published;
 }
 
@@ -64,6 +67,7 @@ int main(void) {
     memset(&cmd, 0, sizeof(cmd));
     cmd.version = EWOK_PROTOCOL_VERSION;
     cmd.type = EWOK_MSG_COMMAND;
+    cmd.session_id = SESSION_A;
     cmd.sequence = 7u;
     cmd.length = 1u;
     cmd.payload[0] = EWOK_OP_STOP;
@@ -93,7 +97,17 @@ int main(void) {
     assert(ewok_make_ack(&cmd, &reply));
     assert(ewok_encode(&reply, wire, sizeof(wire), &length));
     ewok_bridge_uart_bytes(&bridge, "authorized-test-peer", wire, length);
-    assert(fixture.published == 1u);
+    assert(fixture.published == 1u && bridge.session_known && bridge.current_session_id == SESSION_A);
+
+    /* Learn the KL25's newer epoch from a stale-session NACK; ignore delayed older ACKs. */
+    assert(ewok_make_nack_for_session(&cmd, SESSION_B, EWOK_NACK_STALE_SESSION, &reply));
+    assert(ewok_encode(&reply, wire, sizeof(wire), &length));
+    ewok_bridge_uart_bytes(&bridge, "authorized-test-peer", wire, length);
+    assert(bridge.current_session_id == SESSION_B);
+    assert(ewok_make_ack(&cmd, &reply)); /* cmd remains tagged with SESSION_A */
+    assert(ewok_encode(&reply, wire, sizeof(wire), &length));
+    ewok_bridge_uart_bytes(&bridge, "authorized-test-peer", wire, length);
+    assert(bridge.current_session_id == SESSION_B);
 
     cmd.sequence = 9u;
     cmd.payload[0] = EWOK_OP_ARM;
@@ -102,6 +116,7 @@ int main(void) {
     assert(bridge.web_parser.used == 3u);
     ewok_bridge_peer_disconnected(&bridge, "authorized-test-peer");
     assert(bridge.web_parser.used == 0u && bridge.parser_owner[0] == '\0');
+    assert(bridge.session_known && bridge.current_session_id == SESSION_B);
     assert(bridge.forwarded_commands == 2u);
 
     ewok_bridge_set_wifi(&bridge, false);
@@ -114,7 +129,7 @@ int main(void) {
             break;
         }
     }
-    assert(parsed_frame && parsed.payload[0] == EWOK_OP_DISARM);
+    assert(parsed_frame && parsed.payload[0] == EWOK_OP_DISARM && parsed.session_id == SESSION_B);
     length = fixture.uart_length;
     ewok_bridge_set_wifi(&bridge, true);
     assert(fixture.uart_length == length); /* reconnect does not replay or ARM */

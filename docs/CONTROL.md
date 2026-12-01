@@ -27,3 +27,15 @@ No se configuraron valores de tasa, cutoff, rapidez, amplitud, fase, offsets ni 
 ## Validación
 
 Pruebas de escalón, rampa, saturación, entradas NaN/inf, límites, discontinuidad de fase, timeout y STOP durante movimiento. No reportar locomoción física a partir de referencias calculadas.
+
+## Gráficas del Studio
+
+Las gráficas usan el núcleo `packages/control` y controles de simulación. No son datos medidos ni límites mecánicos. Los controles de amplitud, frecuencia y centro son consignas visuales; no calibran los SG90.
+
+- Frecuencia de muestreo de las curvas: `f_s = 50 Hz`, el mismo valor de referencia usado en el diseño IIR anterior. Ventana: 2 s, `N = 101` muestras de `t_k = k/f_s`.
+- Respuesta temporal: entrada escalón de 0° a la amplitud seleccionada en `t = 0.5 s`; se compara contra `OnePoleLowPass(f_s, f_c)` del núcleo. El filtro se reinicia a 0° y la gráfica ilustra el filtro por separado; no filtra ni retrasa las referencias de marcha.
+- Respuesta frecuencial: para `p = 1 − α` y el coeficiente de diseño digital exacto `α`, se calcula `|H(e^{jΩ})| = α / sqrt(1 + p² − 2p cos Ω)` y se muestra `20 log10 |H|`. El eje de frecuencia es logarítmico entre `f_s/200` y Nyquist (`f_s/2`); el corte ajustable debe quedar bajo Nyquist.
+- Referencia articular de las cuatro patas: `q_i(t) = c_i + A sin(2π f t + δ_i)`. `δ_i` procede de `gaitPhaseOffsets`: pares diagonales `[0, π, π, 0]` o patrón secuencial `[0, π/2, π, 3π/2]`. La cabeza permanece en su centro ordenado.
+- Velocidad y aceleración son derivadas analíticas de esa referencia: `q̇_i = Aω cos(ωt + δ_i)` y `q̈_i = −Aω² sin(ωt + δ_i)`, con `ω = 2πf`. Unidades: grados por segundo y grados por segundo al cuadrado.
+
+Los datos se recalculan desde los controles cada render. No se simulan dinámicas de motor, carga, contacto, tensión, error de posición ni realimentación del SG90. La respuesta idealizada no prueba estabilidad de marcha ni desplazamiento físico.

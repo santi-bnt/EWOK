@@ -2,7 +2,11 @@ AGENTS.md
 .agents/
 .codex/
 node_modules/
+**/.pio/
+**/.pio-core/
+**/.vercel/
 dist/
+build/
 coverage/
 .playwright-mcp/
 playwright-report/
@@ -15,3 +19,4 @@ web/test-results/
 !.env.example
 .DS_Store
 Thumbs.db
+EWOK_V1.glb

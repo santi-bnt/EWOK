@@ -27,14 +27,15 @@ bool ewok_encode(const ewok_frame_t *frame, uint8_t *out, size_t capacity, size_
     out[1] = EWOK_FRAME_SYNC_1;
     out[2] = frame->version;
     out[3] = frame->type;
-    out[4] = (uint8_t)(frame->sequence & 0xFFu);
-    out[5] = (uint8_t)(frame->sequence >> 8);
-    out[6] = (uint8_t)(frame->length & 0xFFu);
-    out[7] = (uint8_t)(frame->length >> 8);
-    for (i = 0; i < frame->length; ++i) out[8u + i] = frame->payload[i];
-    crc = ewok_crc16(&out[2], 6u + frame->length);
-    out[8u + frame->length] = (uint8_t)(crc & 0xFFu);
-    out[9u + frame->length] = (uint8_t)(crc >> 8);
+    for (i = 0; i < 8u; ++i) out[4u + i] = (uint8_t)(frame->session_id >> (8u * i));
+    out[12] = (uint8_t)(frame->sequence & 0xFFu);
+    out[13] = (uint8_t)(frame->sequence >> 8);
+    out[14] = (uint8_t)(frame->length & 0xFFu);
+    out[15] = (uint8_t)(frame->length >> 8);
+    for (i = 0; i < frame->length; ++i) out[16u + i] = frame->payload[i];
+    crc = ewok_crc16(&out[2], 14u + frame->length);
+    out[16u + frame->length] = (uint8_t)(crc & 0xFFu);
+    out[17u + frame->length] = (uint8_t)(crc >> 8);
     *written = total;
     return true;
 }
@@ -44,15 +45,23 @@ bool ewok_make_ack(const ewok_frame_t *request, ewok_frame_t *reply) {
     memset(reply, 0, sizeof(*reply));
     reply->version = EWOK_PROTOCOL_VERSION;
     reply->type = EWOK_MSG_ACK;
+    reply->session_id = request->session_id;
     reply->sequence = request->sequence;
     return true;
 }
 
 bool ewok_make_nack(const ewok_frame_t *request, uint8_t reason, ewok_frame_t *reply) {
+    return ewok_make_nack_for_session(request, request != NULL ? request->session_id : 0u,
+                                      reason, reply);
+}
+
+bool ewok_make_nack_for_session(const ewok_frame_t *request, uint64_t active_session_id,
+                                uint8_t reason, ewok_frame_t *reply) {
     if (request == NULL || reply == NULL) return false;
     memset(reply, 0, sizeof(*reply));
     reply->version = EWOK_PROTOCOL_VERSION;
     reply->type = EWOK_MSG_NACK;
+    reply->session_id = active_session_id;
     reply->sequence = request->sequence;
     reply->length = 1u;
     reply->payload[0] = reason;
@@ -84,6 +93,7 @@ bool ewok_parser_feed(ewok_parser_t *parser, uint8_t byte, ewok_frame_t *out) {
     uint16_t payload_length;
     uint16_t expected_crc;
     uint16_t actual_crc;
+    uint64_t session_id = 0u;
     size_t i;
     if (parser == NULL || out == NULL) return false;
     if (parser->used >= sizeof(parser->bytes)) {
@@ -99,8 +109,8 @@ bool ewok_parser_feed(ewok_parser_t *parser, uint8_t byte, ewok_frame_t *out) {
         memmove(parser->bytes, &parser->bytes[1], --parser->used);
         ++parser->framing_errors;
     }
-    if (parser->used < 8u) return false;
-    payload_length = (uint16_t)(parser->bytes[6] | ((uint16_t)parser->bytes[7] << 8));
+    if (parser->used < 16u) return false;
+    payload_length = (uint16_t)(parser->bytes[14] | ((uint16_t)parser->bytes[15] << 8));
     if (payload_length > EWOK_MAX_PAYLOAD) {
         ++parser->framing_errors;
         parser_resync(parser);
@@ -109,9 +119,9 @@ bool ewok_parser_feed(ewok_parser_t *parser, uint8_t byte, ewok_frame_t *out) {
     parser->expected = EWOK_FRAME_OVERHEAD + payload_length;
     if (parser->used < parser->expected) return false;
 
-    expected_crc = (uint16_t)(parser->bytes[8u + payload_length] |
-                              ((uint16_t)parser->bytes[9u + payload_length] << 8));
-    actual_crc = ewok_crc16(&parser->bytes[2], 6u + payload_length);
+    expected_crc = (uint16_t)(parser->bytes[16u + payload_length] |
+                              ((uint16_t)parser->bytes[17u + payload_length] << 8));
+    actual_crc = ewok_crc16(&parser->bytes[2], 14u + payload_length);
     if (actual_crc != expected_crc) {
         ++parser->crc_errors;
         parser_resync(parser);
@@ -120,9 +130,11 @@ bool ewok_parser_feed(ewok_parser_t *parser, uint8_t byte, ewok_frame_t *out) {
 
     out->version = parser->bytes[2];
     out->type = parser->bytes[3];
-    out->sequence = (uint16_t)(parser->bytes[4] | ((uint16_t)parser->bytes[5] << 8));
+    for (i = 0; i < 8u; ++i) session_id |= (uint64_t)parser->bytes[4u + i] << (8u * i);
+    out->session_id = session_id;
+    out->sequence = (uint16_t)(parser->bytes[12] | ((uint16_t)parser->bytes[13] << 8));
     out->length = payload_length;
-    for (i = 0; i < payload_length; ++i) out->payload[i] = parser->bytes[8u + i];
+    for (i = 0; i < payload_length; ++i) out->payload[i] = parser->bytes[16u + i];
     parser->used = 0u;
     parser->expected = 0u;
     return true;

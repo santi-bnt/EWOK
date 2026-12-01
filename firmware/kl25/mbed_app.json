@@ -1,0 +1,21 @@
+{
+  "target_overrides": {
+    "KL25Z": {
+      "target.features_remove": [
+        "LWIP",
+        "NANOSTACK"
+      ],
+      "target.components_remove": [
+        "BLE",
+        "CELLULAR",
+        "ETHERNET",
+        "LWIP",
+        "NANOSTACK",
+        "NANOSTACK_FULL",
+        "USBDEVICE",
+        "WIFI"
+      ],
+      "cellular.present": 0
+    }
+  }
+}
