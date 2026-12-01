@@ -32,4 +32,4 @@
 ### Publicación
 
 - Workflow `.github/workflows/ci.yml` contiene jobs de núcleo/web/Playwright, C portable y builds de placas.
-- CI remoto, push, deployment y alias Vercel: **pendientes de ejecutar/verificar**.
+- Commit `fc16ead` (y push a `main`) ejecutado; producción Vercel lista en `https://ewok-sooty.vercel.app`. `curl` devolvió HTTP 200 para `/` y `/studio`; captura de Chromium `artifacts/ewok-deployed-home.png`. `ewok.vercel.app` ya está asignado y Vercel rechazó el alias. GitHub Actions del commit `fc16ead` **PASS** en [run #1](https://github.com/santi-bnt/EWOK/actions/runs/46592151505): `software`, `portable-c` y `board-firmware` finalizaron success.

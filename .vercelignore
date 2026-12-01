@@ -1,0 +1,14 @@
+﻿.git
+.vercel
+**/.vercel
+**/node_modules
+**/.pio
+**/.pio-core
+build
+web/dist
+AGENTS.md
+.agents
+.codex
+EWOK_V1.glb
+.env*
+**/.env*

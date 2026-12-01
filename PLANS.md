@@ -9,10 +9,10 @@
 | 2. Cinemática y locomoción | Simulación matemática | Marchas diagonal/secuencial, asimetría, transiciones, cinemática de dos segmentos y rodilla pasiva estimada. No demuestra locomoción física. |
 | 3. Protocolo y ESP32 | Implementado; acceso a movimiento bloqueado | ESP32 PlatformIO, AP local autenticado, validación, UART y diagnósticos. Solo STOP/DISARM permitidos. Persistencia durable de sesión KL25 y autenticación criptográfica aún pendientes. |
 | 4. Firmware NXP | Compila y enlaza; movimiento bloqueado | Target FRDM-KL25Z con PWM a cero, UART, COP watchdog y gate fail-closed. OLED y persistencia/calibración no están integradas ni verificadas. |
-| 5. Aplicación web | Implementada y verificada | Siete secciones, diseño responsive, simulación separada, diagrama eléctrico y Studio con cinco gráficas. Deployment pendiente. |
+| 5. Aplicación web | Publicada y verificada | Siete secciones, diseño responsive, simulación separada, diagrama eléctrico y Studio con cinco gráficas; Vercel público en `ewok-sooty.vercel.app`. `ewok.vercel.app` ya está ocupado. |
 | 6. Gemelo digital y Studio | Preparado para V2 | Manifiesto de nueve articulaciones (cinco activas/cuatro pasivas), modelo visual provisional reemplazable; CAD aún no disponible. EWOK_V1.glb solo histórico y excluido. |
 | 7. Personalidad y voz | UI simulada implementada | Expresiones OLED y comandos manuales/de voz en navegador. Driver OLED del firmware pendiente de placa/controlador comprobado. |
-| 8. Integración y auditoría | En progreso | Pruebas locales y workflow CI agregados. Falta resultado de CI remoto, revisión final, commit/push y deploy. |
+| 8. Integración y auditoría | En progreso | Pruebas locales y workflow CI agregados. Push/deploy completados; GitHub Actions completo PASS (software, C portable y firmware de ambas placas). |
 | 9. Preparación física | Pendiente de robot | Sin calibración, pruebas eléctricas, flasheo o validación de locomoción física. |
 
 ## Criterios globales
