@@ -1,19 +1,19 @@
 # Plan de desarrollo EWOK
 
-## Estado al 2026-12-01
+## Estado al 2026-12-02
 
 | Fase | Estado | Evidencia y pendiente |
 |---|---|---|
 | 0. Fundamentos | Completa | Contratos, documentación, sistema Sand & Copper y CI local/remoto definidos. `AGENTS.md` y configuración privada permanecen ignorados. |
-| 1. Núcleo de control | Implementada y verificada | Filtros justificados, histéresis, aceleración/jerk, perfiles trapezoidal/S, límites y pruebas TypeScript. |
+| 1. Núcleo de control | Implementada en TS y C; runtime KL25 enlazado | Núcleo C99 y runtime de cinco articulaciones compartidos con vectores TS. La KL25 avanza el runtime solo con estado persistido; falta el adaptador y el mapeo PWM, así que el gate sigue cerrado. |
 | 2. Cinemática y locomoción | Simulación matemática | Marchas diagonal/secuencial, asimetría, transiciones, cinemática de dos segmentos y rodilla pasiva estimada. No demuestra locomoción física. |
-| 3. Protocolo y ESP32 | Implementado; acceso a movimiento bloqueado | ESP32 PlatformIO, AP local autenticado, validación, UART y diagnósticos. Solo STOP/DISARM permitidos. Persistencia durable de sesión KL25 y autenticación criptográfica aún pendientes. |
-| 4. Firmware NXP | Compila y enlaza; movimiento bloqueado | Target FRDM-KL25Z con PWM a cero, UART, COP watchdog y gate fail-closed. OLED y persistencia/calibración no están integradas ni verificadas. |
+| 3. Protocolo y ESP32 | Puente existente; movimiento bloqueado | Solo STOP/DISARM se reenvían. Contrato HMAC y journal host-testables están implementados, pero todavía no se integran al transporte de placas. Build ESP32 pendiente de verificación en esta continuación. |
+| 4. Firmware NXP | Firmware de banco compilado; producción en integración | Target de banco independiente para un SG90: PlatformIO PASS. Producción enlaza control C, mantiene PWM apagado y corrige timeout; journal FlashIAP, autenticación, OLED y validación física pendientes. |
 | 5. Aplicación web | Publicada y verificada | Siete secciones, diseño responsive, simulación separada, diagrama eléctrico y Studio con cinco gráficas; Vercel público en `ewok-sooty.vercel.app`. `ewok.vercel.app` ya está ocupado. |
 | 6. Gemelo digital y Studio | Preparado para V2 | Manifiesto de nueve articulaciones (cinco activas/cuatro pasivas), modelo visual provisional reemplazable; CAD aún no disponible. EWOK_V1.glb solo histórico y excluido. |
 | 7. Personalidad y voz | UI simulada implementada | Expresiones OLED y comandos manuales/de voz en navegador. Driver OLED del firmware pendiente de placa/controlador comprobado. |
-| 8. Integración y auditoría | En progreso | Pruebas locales y workflow CI agregados. Push/deploy completados; GitHub Actions completo PASS (software, C portable y firmware de ambas placas). |
-| 9. Preparación física | Pendiente de robot | Sin calibración, pruebas eléctricas, flasheo o validación de locomoción física. |
+| 8. Integración y auditoría | En progreso | Tests C/TS y regresiones host ejecutados; CI ampliada para control, journal, HMAC y firmware de banco. KL25 production build passed locally; ESP32 build is pending because the Windows toolchain could not launch cc1plus. Actions has not run for this revision. |
+| 9. Preparación física | Procedimiento de banco preparado; pruebas pendientes | Instrucciones de conexión y secuencia en `firmware/kl25-bench/README.md`. No se ha conectado placa/servo y no hay validación física. |
 
 ## Criterios globales
 
@@ -26,9 +26,8 @@
 
 ## Próximos pasos
 
-1. Mantener ambos targets compilables; implementar y auditar journal de epoch/auth antes de desbloquear movimiento.
-2. Suite web completa V2 y capturas de escritorio/móvil verificadas.
-3. Revisar archivos staged, ignorados y secretos; actualizar documentación.
-4. Commit organizado y push normal a `main`; comprobar GitHub Actions.
-5. Crear y desplegar EWOK en Vercel; validar URL y alias `ewok.vercel.app` si disponible.
-6. Mantener deshabilitado el movimiento físico hasta cerrar brechas de seguridad y validación del robot.
+1. Completar builds de firmware KL25 de producción y ESP32 con el toolchain fijado.
+2. Implementar FlashIAP sobre sectores verificados, provisionamiento de clave y adaptación HMAC en ambos extremos; probar cortes y reinicios en hardware.
+3. Completar pruebas aisladas de PWM, UART, I²C/OLED y revisar OpenSDA de la placa concreta.
+4. Revisar archivos publicados y secretos; commit organizado, push normal y comprobar Actions.
+5. Mantener el gate de movimiento físico cerrado hasta terminar seguridad, calibración supervisada y validación del robot.

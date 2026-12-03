@@ -42,3 +42,8 @@ Los GPIO UART del ESP32 siguen pendientes: “ESP32 clásico” no identifica un
 ## Presupuesto de corriente
 
 La UI calcula `I_estimado = (5 × I_pico_SG90 + I_pico_lógica) × (1 + margen/100)` usando únicamente datos que introduce la persona usuaria. No se asignan valores predeterminados como especificación. Un cargador rotulado 5 V / 3 A no se da por válido frente a picos simultáneos: hay que revisar ficha del lote, caída de tensión, cable/conector, reguladores, protecciones y medir corriente con carga real. Servos se alimentan desde una rama externa dimensionada; GND de servo y lógica debe compartir referencia. No conectar las cinco líneas V+ de servo a la FRDM-KL25Z.
+
+
+## Bench verification sequence
+
+The independent one-servo target and exact wiring instructions are in `firmware/kl25-bench/README.md`. Order: flash the board without a servo; verify VCOM/STOP; UART1 loopback; I2C1 scan; OLED only after identifying module/controller/address; then one unloaded SG90 with horn removed, current-limited external supply, and pulse limits derived from the actual datasheet and supervised observation. Limits exist only in RAM and are not EWOK calibration. STOP disables PWM; also cut external servo power before handling. Do not connect five servos or test locomotion with this bench target.

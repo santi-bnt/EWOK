@@ -2,6 +2,7 @@
 
 #include "../../protocol/ewok_protocol.h"
 #include "../../protocol/ewok_safety.h"
+#include "../../control/ewok_runtime.h"
 
 #include <array>
 #include <cstdint>
@@ -67,6 +68,7 @@ SafeServoOutputs servos;
 ewok_parser_t parser;
 ewok_safety_state_t safety{};
 ewok_safety_config_t config{};
+ewok_runtime_t controlRuntime{};
 
 bool send_reply(const ewok_frame_t& request, const ewok_safety_result_t& result) {
   ewok_frame_t reply{};
@@ -89,14 +91,34 @@ bool send_reply(const ewok_frame_t& request, const ewok_safety_result_t& result)
 }
 
 void accept_frame(const ewok_frame_t& frame, uint32_t nowMs) {
-  const ewok_safety_result_t result = ewok_safety_handle(&safety, &config, &frame, nowMs);
+  ewok_safety_result_t result = ewok_safety_handle(&safety, &config, &frame, nowMs);
   switch (result.action) {
     case EWOK_ACTION_STOP_TRAJECTORY:
     case EWOK_ACTION_DISARM:
+      ewok_runtime_stop(&controlRuntime);
       servos.disable();
       break;
     case EWOK_ACTION_ARM:
+      /* ARM changes authorization only. It never creates a target or moves a
+       * joint; config.calibration_valid remains false on this target. */
+      break;
     case EWOK_ACTION_SET_JOINTS:
+      {
+        double targets[EWOK_RUNTIME_JOINTS]{};
+        for (size_t i = 0; i < EWOK_RUNTIME_JOINTS; ++i)
+          targets[i] = static_cast<double>(result.joint_cdeg[i]) / 100.0;
+        /* The runtime rejects unless boot loaded a durable pose, validated
+         * calibration, and persisted per-joint V/A/J limits. This target has
+         * no such flash adapter yet, so PWM remains disabled. */
+        if (!ewok_runtime_set_targets(&controlRuntime, targets)) {
+          servos.disable();
+          safety.armed = false;
+          safety.stopped = true;
+          result.action = EWOK_ACTION_NONE;
+          result.nack = EWOK_NACK_NOT_CALIBRATED;
+        }
+      }
+      break;
     case EWOK_ACTION_MOVE:
     case EWOK_ACTION_SET_EXPRESSION:
     case EWOK_ACTION_NONE:
@@ -119,6 +141,10 @@ void poll_uart(uint32_t nowMs) {
 }  // namespace
 
 int main() {
+  /* No factory defaults: no persistent-state adapter currently supplies the
+   * initial pose, calibration and dynamics limits required by this gate. */
+  ewok_runtime_config_t runtimeConfig{};
+  (void)ewok_runtime_init(&controlRuntime, &runtimeConfig);
   ewok_parser_init(&parser);
   (void)ewok_safety_init(&safety, EWOK_KL25_BOOT_EPOCH);
   config.link_timeout_ms = EWOK_DEFAULT_LINK_TIMEOUT_MS;
@@ -134,7 +160,26 @@ int main() {
   for (;;) {
     const auto nowMs = static_cast<uint32_t>(uptime.read_ms());
     poll_uart(nowMs);
-    (void)ewok_safety_tick(&safety, &config, nowMs);
+    /* The software communication timeout must directly take the output path
+     * safe. The COP watchdog below only resets a stalled MCU and is separate. */
+    if (ewok_safety_tick(&safety, &config, nowMs)) {
+      ewok_runtime_stop(&controlRuntime);
+      servos.disable();
+    }
+    if (safety.armed && !safety.stopped && safety.session_valid &&
+        controlRuntime.ready) {
+      double references[EWOK_RUNTIME_JOINTS]{};
+      if (!ewok_runtime_tick(&controlRuntime,
+                             static_cast<double>(kSafetyPollMs) / 1000.0,
+                             references)) {
+        ewok_runtime_stop(&controlRuntime);
+        safety.armed = false;
+        safety.stopped = true;
+        servos.disable();
+      }
+      /* PWM stays disabled until persisted pulse endpoints and the validated
+       * servo-period mapping are connected to SafeServoOutputs. */
+    }
     watchdog_kick();
     ThisThread::sleep_for(std::chrono::milliseconds(kSafetyPollMs));
   }

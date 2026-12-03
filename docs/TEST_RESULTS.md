@@ -1,6 +1,6 @@
 # Resultados verificables
 
-## 2026-12-01 — Continuación desde `c749388`
+## 2026-12-02 — Continuación desde `c749388`
 
 ### Control y protocolo
 
@@ -33,3 +33,26 @@
 
 - Workflow `.github/workflows/ci.yml` contiene jobs de núcleo/web/Playwright, C portable y builds de placas.
 - Commit `fc16ead` (y push a `main`) ejecutado; producción Vercel lista en `https://ewok-sooty.vercel.app`. `curl` devolvió HTTP 200 para `/` y `/studio`; captura de Chromium `artifacts/ewok-deployed-home.png`. `ewok.vercel.app` ya está asignado y Vercel rechazó el alias. GitHub Actions del commit `fc16ead` **PASS** en [run #1](https://github.com/santi-bnt/EWOK/actions/runs/46592151505): `software`, `portable-c` y `board-firmware` finalizaron success.
+
+## 2026-12-02 - Embedded control and bench integration
+
+### Host verification
+
+- `packages/control`: `npm.cmd test` PASS, 3 files and 16 tests, including shared C/TypeScript conformance vectors. `npm.cmd run typecheck` PASS.
+- C control/runtime initially passed Zig cc execution. After the final STOP pose-invalidation regression was added, the updated source compiled, but Windows Application Control blocked running the regenerated host binary; that last assertion is pending CI.
+- Journal compiled with the same warnings-as-errors flags; `build/journal-tests.exe` PASS, including interrupted writes/erases and replica recovery.
+- HMAC/session module compiled with warnings as errors; `build/auth-tests.exe` PASS, RFC 4231 vector, epoch proof, tamper and replay checks.
+- Bench regression: `python -m pytest firmware/kl25-bench/tests -q`: PASS, 3/3.
+- CMake/CTest not run locally because `cmake` is unavailable on PATH. CI was expanded; this revision's GitHub Actions has not yet run.
+
+### Firmware status and limits
+
+- Isolated one-servo FRDM-KL25Z bench firmware: PlatformIO SUCCESS; RAM 9,521/16,384 B (58.1%), Flash 43,092/131,072 B (32.9%). ELF/BIN generated. No board, servo, or OpenSDA tests performed.
+- Production KL25 PlatformIO build: SUCCESS; RAM 9,993/16,384 B (61.0%), Flash 48,504/131,072 B (37.0%). ELF/BIN linked. This is a compile/link check only; no hardware timing or PWM validation. PWM remains disabled without FlashIAP, initial pose, calibration, and pulse mapper.
+- ESP32: platform, framework, and toolchain downloaded. PlatformIO compile failed at `xtensa-esp32-elf-g++: error: CreateProcess: No such file or directory`; direct compiler version and minimal compile probes work. Firmware build remains unverified; CI Linux is pending.
+- Journal/HMAC are portable modules, not integrated into production UART. Remote movement stays blocked. Key provisioning, persistent epoch adapter, and end-to-end MAC verification remain open.
+- No physical PWM, UART, I2C/OLED, watchdog, power-loss, or locomotion validation occurred.
+
+### Publication
+
+CI now covers control C, journal, HMAC, isolated bench firmware, and existing software/board checks. KL25 production and bench builds passed locally. ESP32 local compile and this revision of Actions remain pending.

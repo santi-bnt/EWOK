@@ -44,6 +44,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and test KL25 protocol/safety
         run: |
+          cmake -S firmware/control -B build/control
+          cmake --build build/control --parallel
+          ctest --test-dir build/control --output-on-failure
           cmake -S firmware/protocol -B build/protocol
           cmake --build build/protocol --parallel
           ctest --test-dir build/protocol --output-on-failure
@@ -52,6 +55,11 @@ jobs:
           cmake -S firmware/esp32 -B build/bridge
           cmake --build build/bridge --parallel
           ctest --test-dir build/bridge --output-on-failure
+      - name: Build and test persistent safety state and authentication
+        run: |
+          cmake -S firmware/security -B build/security
+          cmake --build build/security --parallel
+          ctest --test-dir build/security --output-on-failure
 
   board-firmware:
     runs-on: ubuntu-latest
@@ -64,5 +72,9 @@ jobs:
         run: python -m pip install platformio
       - name: Build FRDM-KL25Z
         run: pio run -d firmware/kl25
+      - name: Build isolated one-servo bench firmware
+        run: pio run -d firmware/kl25-bench
       - name: Build ESP32
         run: pio run -d firmware/esp32
+      - name: Check bench fail-closed guards
+        run: python -m pip install pytest && python -m pytest firmware/kl25-bench/tests -q

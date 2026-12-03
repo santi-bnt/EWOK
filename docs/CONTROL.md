@@ -39,3 +39,18 @@ Las gráficas usan el núcleo `packages/control` y controles de simulación. No 
 - Velocidad y aceleración son derivadas analíticas de esa referencia: `q̇_i = Aω cos(ωt + δ_i)` y `q̈_i = −Aω² sin(ωt + δ_i)`, con `ω = 2πf`. Unidades: grados por segundo y grados por segundo al cuadrado.
 
 Los datos se recalculan desde los controles cada render. No se simulan dinámicas de motor, carga, contacto, tensión, error de posición ni realimentación del SG90. La respuesta idealizada no prueba estabilidad de marcha ni desplazamiento físico.
+
+## Núcleo C portable y runtime KL25
+
+`firmware/control/ewok_control.c` implementa las primitivas C99 compartidas con pruebas host; `ewok_runtime.c` mantiene cinco referencias y trayectorias quinticas. Para cada articulación usa `q(t)=q0+(q1-q0)(10u³−15u⁴+6u⁵)`, `u=t/T`, y elige `T=max(1.875·d/vmax, sqrt(5.773502691896258·d/amax), cbrt(60·d/jmax))`. Los límites V/A/J y la posición inicial son entradas obligatorias, no constantes mecánicas por defecto. La trayectoria no se filtra: evita retrasar el perfil temporal; IIR sigue disponible para señales no críticas, pero no se intercala en la consigna del servo.
+
+`ewok_runtime_init` falla cerrado salvo que la fuente de arranque certifique estado inicial y calibración persistidos, y entregue límites válidos para las cinco articulaciones. `set_targets` valida todas las referencias y no sustituye parcialmente una trayectoria; `tick` avanza las cinco muestras con `dt` del llamador; STOP borra las trayectorias. La integración KL25 ya enlaza el módulo y maneja ARM como autorización sin movimiento. Hasta que exista un adaptador de flash que recupere pose, calibración y límites dinámicos, el gate permanece cerrado y PWM no se habilita. También falta mapear los extremos de pulso persistidos a `PwmOut`; la integración actual no emite pulsos.
+
+El fixture `firmware/control/control_vectors.csv` es consumido por pruebas C y TypeScript para comparar limitadores y filtro. En compilación cruzada aislada con GCC ARM Cortex-M0+ `-O2`, `ewok_control.c` ocupó 5,240 bytes de `.text` y `ewok_runtime.c` 560 bytes; cada objeto informó `.data=0` y `.bss=0`. La instancia `ewok_runtime_t` ocupa 488 bytes de BSS en el ABI de esa toolchain. Estos tamaños excluyen integración, bibliotecas matemáticas, temporales de stack y enlazado final. No se midieron ciclos ni temporización en placa; production KL25 PlatformIO build passed locally; cycles, WCET, and physical timing remain unmeasured.
+
+
+### KL25 runtime integration
+
+`firmware/kl25/src/main.cpp` links `ewok_control.c` and `ewok_runtime.c`. The nominal 10 ms loop advances quintic references only when session, armed, and runtime-ready flags are true. ARM authorizes only; it creates no target. SET_JOINTS uses the runtime. STOP, DISARM, and timeout cancel the trajectory, invalidate the runtime pose, and disable PWM. A new motion therefore needs an explicitly validated starting pose; the old commanded reference is not treated as a measurement. The target has no FlashIAP adapter, calibration, initial pose, or persisted V/A/J limits, so runtime initialization fails closed and PWM remains disabled. SG90 position is not measured.
+
+Separate Cortex-M0+ GCC `-O2` objects use 5,240 B `.text` for control and 560 B `.text` for runtime; one runtime instance is 488 B BSS. These are object-level figures, not final ELF usage. The loop is configured at 100 Hz; WCET, jitter, latency, and physical COP behavior have not been measured.
