@@ -1,5 +1,12 @@
 # Lessons learned
 
+## 2026-12-04 — Vercel necesita el root del repositorio
+
+- **Problema:** el build de producción no resolvió `packages/control/src`.
+- **Causa:** Vercel subió `web/` como proyecto aislado y dejó fuera el núcleo compartido.
+- **Solución:** configurar Vercel en el root; ejecutar instalación y build bajo `web/`, publicar `web/dist` y excluir variables locales e internos.
+- **Regresión:** comprobar que el build remoto incluye el núcleo y verificar que el GLB desplegado responde con el binario esperado.
+
 Registrar cada error corregido con reproducción, causa, solución y regresión.
 
 | Fecha      | Error y reproducción                                                                                                                 | Causa                                                                                                     | Solución                                                                                                   | Regresión                                                                      |

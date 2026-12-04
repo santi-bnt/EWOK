@@ -1,5 +1,7 @@
 # Resultados verificables
 
+- El primer deployment manual de Vercel falló porque su root `web/` no incluía `packages/control/src`. Se identificó en los logs y se trasladó la configuración de build al root; validar el siguiente build remoto antes de marcar producción como actualizada.
+
 ## 2026-12-04 — Revisión final antes de publicación
 
 - `firmware/esp32`: `pio run -d firmware/esp32`: **PASS**, PlatformIO `esp32dev`; RAM 45,896/327,680 B (14.0%), flash 792,937/1,310,720 B (60.5%). Build solamente; no flasheado ni probado en placa.
