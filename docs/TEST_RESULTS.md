@@ -1,11 +1,14 @@
 # Resultados verificables
 
-- El primer deployment manual de Vercel falló porque su root `web/` no incluía `packages/control/src`. Se identificó en los logs y se trasladó la configuración de build al root; validar el siguiente build remoto antes de marcar producción como actualizada.
-- El primer envío desde el root también encontró acceso denegado al recorrer `.pytest_cache`; se añadió al ignore de Vercel junto con cachés locales para que no entren en el bundle.
+- Deployment Vercel de producción `READY`: `https://ewok-sooty.vercel.app` (deployment `8ys6yAVMENJZzk7Su6fpT46rU71q`). El primer deployment falló porque el root `web/` excluía `packages/control/src`; se trasladó la configuración al root. El siguiente envío encontró `.pytest_cache` inaccesible; cachés y archivos internos ahora están excluidos.
+- Verificación del GLB en producción: HTTP **200**, `model/gltf-binary`, 3,045,416 bytes y SHA-256 `b951db5a2377fc13ead34a93225d5eee03fdcd4fd944ee539979a6f16b8043fb`.
+- El CLI local de Vercel no pudo construir el artefacto en Windows por permisos de symlink; el builder remoto sí produjo deployment READY. El build web equivalente pasa localmente.
+- No se encontraron ejecuciones de GitHub Actions para los commits `3e2c91d`, `0d1566f` consultados con el conector; no se declara CI remota aprobada para esta revisión.
 
 ## 2026-12-04 — Revisión final antes de publicación
 
 - `firmware/esp32`: `pio run -d firmware/esp32`: **PASS**, PlatformIO `esp32dev`; RAM 45,896/327,680 B (14.0%), flash 792,937/1,310,720 B (60.5%). Build solamente; no flasheado ni probado en placa.
+- Web tras fijar Three.js 0.182.0 y sombras VSM: `npm.cmd run lint` y `npm.cmd run build`: **PASS**. El chunk Three del twin es 930.70 kB sin comprimir / 254.38 kB gzip; Vite conserva el aviso >500 kB.
 - Firmware de banco host: `python -m pytest firmware/kl25-bench/tests -q`: **PASS 8/8**, incluida la regresión de transferencias I²C limitadas y lectura prioritaria de STOP entre bloques.
 - `git diff --check`: **PASS**.
 - Web en esta revisión: `lint` y `build` **PASS**; Playwright Chromium **14/14 PASS**, incluidas vistas escritorio/móvil de Home, Play y Studio. Vite avisa que el chunk del twin supera 500 kB.

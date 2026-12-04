@@ -22,3 +22,8 @@
 - 2026-12-03: Home, Play y Studio sustituyen la ilustración provisional por el candidato GLB suministrado más reciente con orejas y nueve pivotes nombrados. Se conserva el archivo binario sin modificar y se carga sin escala adicional. Three.js/React Three Fiber sincroniza los cuatro pares de marcha con `packages/control`, anima cabeza y cuatro rodillas estimadas, permite órbita/zoom y muestra una OLED monocromática 128×64.
 - 2026-12-03: Studio agrega referencias individuales para las cuatro rodillas pasivas y un parámetro de acoplamiento estimado, inicializado en cero; el rótulo aclara que son estimaciones, no mediciones. Falta el manifiesto adjunto, así que los ejes visuales no se presentan como validados ni como calibración.
 - 2026-12-03: Playwright guardó capturas de Home, Play y Studio en escritorio y móvil bajo `artifacts/ewok-v2-*-*.png`. El mesh OLED no incluía UV; se generó un atributo UV en una copia en memoria de su geometría sin alterar los vértices ni las dimensiones del GLB.
+# 2026-12-04 — refinamiento final del gemelo móvil
+
+- El área 3D de Home en móvil ahora comienza bajo las acciones y termina antes de la barra de estado; se elimina la etiqueta flotante redundante. Se confirmó en Playwright y en `artifacts/ewok-v2-home-mobile.png`.
+- Se fija Three.js en `0.182.0` compatible con React Three Fiber 8 y se usa VSM para las sombras; esto elimina avisos de APIs Three.js retiradas en el navegador.
+- La simulación sigue rotulada y el GLB se entrega sin alterar su archivo fuente ni escala.

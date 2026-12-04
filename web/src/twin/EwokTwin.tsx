@@ -249,7 +249,7 @@ export function EwokTwin({
       <TwinErrorBoundary>
         <Canvas
           frameloop={walking ? 'always' : 'demand'}
-          shadows
+          shadows="variance"
           dpr={[1, 1.25]}
           camera={{ position: [0.22, 0.17, 0.29], fov: 38, near: 0.01, far: 10 }}
         >
