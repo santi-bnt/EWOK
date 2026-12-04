@@ -7,6 +7,13 @@
 - **Solución:** configurar Vercel en el root; ejecutar instalación y build bajo `web/`, publicar `web/dist` y excluir variables locales e internos.
 - **Regresión:** comprobar que el build remoto incluye el núcleo y verificar que el GLB desplegado responde con el binario esperado.
 
+## 2026-12-04 — excluir cachés locales del envío Vercel
+
+- **Problema:** Vercel CLI no pudo recorrer `.pytest_cache` al preparar el deployment desde Windows.
+- **Causa:** los directorios de pruebas locales no pertenecen al artefacto del sitio y tienen ACL que impiden su enumeración.
+- **Solución:** excluir explícitamente cachés, entornos virtuales y binarios del bundle Vercel.
+- **Regresión:** la preparación del deployment debe terminar y el build remoto debe completar antes de promover producción.
+
 Registrar cada error corregido con reproducción, causa, solución y regresión.
 
 | Fecha      | Error y reproducción                                                                                                                 | Causa                                                                                                     | Solución                                                                                                   | Regresión                                                                      |

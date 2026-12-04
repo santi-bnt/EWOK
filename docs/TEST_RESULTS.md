@@ -1,6 +1,7 @@
 # Resultados verificables
 
 - El primer deployment manual de Vercel falló porque su root `web/` no incluía `packages/control/src`. Se identificó en los logs y se trasladó la configuración de build al root; validar el siguiente build remoto antes de marcar producción como actualizada.
+- El primer envío desde el root también encontró acceso denegado al recorrer `.pytest_cache`; se añadió al ignore de Vercel junto con cachés locales para que no entren en el bundle.
 
 ## 2026-12-04 — Revisión final antes de publicación
 
