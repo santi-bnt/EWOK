@@ -29,6 +29,23 @@ import './style.css';
 import { ElectricalDiagram } from './ElectricalDiagram';
 import { StudioCharts } from './StudioCharts';
 import { ModelContractCard } from './twin/ModelContractCard';
+const EwokTwin = React.lazy(() =>
+  import('./twin/EwokTwin').then((module) => ({ default: module.EwokTwin })),
+);
+
+function TwinSlot(props: React.ComponentProps<typeof EwokTwin>) {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="twin-fallback" role="status">
+          Cargando el gemelo digital…
+        </div>
+      }
+    >
+      <EwokTwin {...props} />
+    </React.Suspense>
+  );
+}
 
 type Page = 'Home' | 'Play' | 'Personality' | 'Voice' | 'Studio' | 'Diagnostics' | 'Settings';
 type SpeechRecognitionLike = {
@@ -62,80 +79,6 @@ const faces = [
   'Mirada izquierda',
   'Mirada derecha',
 ];
-function Mascot({
-  expression = 'Feliz',
-  walking = false,
-  size = 'large',
-}: {
-  expression?: string;
-  walking?: boolean;
-  size?: string;
-}) {
-  return (
-    <div
-      className={`mascot ${size} ${walking ? 'walking' : ''}`}
-      data-testid="ewok-v2-avatar"
-      aria-label={`EWOK cuadrúpedo V2, ilustración provisional, expresión ${expression}`}
-      role="img"
-    >
-      <span className="mascot-provisional-label">ILUSTRACIÓN V2 · PROVISIONAL</span>
-      <div className="tail" aria-hidden="true">
-        <i />
-        <span className="usb-c-port">
-          <b />
-        </span>
-      </div>
-      <div className="leg leg-bl" aria-hidden="true">
-        <i className="upper-segment" />
-        <i className="passive-knee" />
-        <i className="lower-segment" />
-        <i className="flat-foot" />
-      </div>
-      <div className="leg leg-br" aria-hidden="true">
-        <i className="upper-segment" />
-        <i className="passive-knee" />
-        <i className="lower-segment" />
-        <i className="flat-foot" />
-      </div>
-      <div className="body">
-        <span className="back-seam" />
-        <span className="chest-dot" />
-        <span className="body-mark">e</span>
-        <span className="body-trim" />
-      </div>
-      <div className="neck" aria-hidden="true" />
-      <div className="head" data-expression={expression}>
-        <div className="ear ear-l" />
-        <div className="ear ear-r" />
-        <div className="antenna">
-          <i />
-        </div>
-        <div className="oled-screen" data-expression={expression}>
-          <div className="eye eye-l">
-            <i />
-          </div>
-          <div className="eye eye-r">
-            <i />
-          </div>
-          <div className={`mouth ${expression === 'Feliz' ? 'smile' : ''}`} />
-        </div>
-      </div>
-      <div className="leg leg-fl" aria-hidden="true">
-        <i className="upper-segment" />
-        <i className="passive-knee" />
-        <i className="lower-segment" />
-        <i className="flat-foot" />
-      </div>
-      <div className="leg leg-fr" aria-hidden="true">
-        <i className="upper-segment" />
-        <i className="passive-knee" />
-        <i className="lower-segment" />
-        <i className="flat-foot" />
-      </div>
-      <div className="shadow" />
-    </div>
-  );
-}
 function App() {
   const [page, setPage] = useState<Page>('Home'),
     [themeMode, setThemeMode] = useState<'light' | 'dark' | 'auto'>(() => {
@@ -152,11 +95,12 @@ function App() {
     [voice, setVoice] = useState(false),
     [notice, setNotice] = useState(''),
     [logs, setLogs] = useState<string[]>([]);
-  const [jointTargets, setJointTargets] = useState([0, 0, 0, 0, 0]),
+  const [jointTargets, setJointTargets] = useState([0, 0, 0, 0, 0, 0, 0, 0, 0]),
     [amplitude, setAmplitude] = useState(18),
     [frequency, setFrequency] = useState(0.8),
     [gait, setGait] = useState('trot'),
-    [cutoff, setCutoff] = useState(3);
+    [cutoff, setCutoff] = useState(3),
+    [kneeCoupling, setKneeCoupling] = useState(0);
   const [simLinkDown, setSimLinkDown] = useState(false),
     [simCrcErrors, setSimCrcErrors] = useState(0),
     [simReconnects, setSimReconnects] = useState(0);
@@ -332,7 +276,22 @@ function App() {
           <div className="mascot-stage">
             <div className="orb orb-one" />
             <div className="orb orb-two" />
-            <Mascot expression={expression} />
+            <TwinSlot
+              expression={expression}
+              jointTargetsDeg={jointTargets}
+              walking={[
+                'Caminar',
+                'Retroceder',
+                'Girar a la izquierda',
+                'Girar a la derecha',
+                'Bailar',
+              ].includes(motion)}
+              amplitudeDeg={amplitude}
+              frequencyHz={frequency}
+              gait={gait === 'trot' ? 'trot' : 'walk'}
+              kneeCoupling={kneeCoupling}
+              className="home-twin"
+            />
             <div className="name-tag">
               <span className="tiny-spark">✦</span>
               <div>
@@ -341,9 +300,7 @@ function App() {
                   {expression} · {motion}
                 </small>
               </div>
-              <small className="home-provisional-note">
-                Ilustración V2 provisional · simulación
-              </small>
+              <small className="home-provisional-note">Modelo EWOK V2 · simulación</small>
             </div>
           </div>
           <div className="hero-bottom">
@@ -552,8 +509,9 @@ function App() {
           </div>
           <div className="play-mascot">
             <div className="stage-glow" />
-            <Mascot
+            <TwinSlot
               expression={expression}
+              jointTargetsDeg={jointTargets}
               walking={[
                 'Caminar',
                 'Retroceder',
@@ -561,6 +519,11 @@ function App() {
                 'Girar a la derecha',
                 'Bailar',
               ].includes(motion)}
+              amplitudeDeg={amplitude}
+              frequencyHz={frequency}
+              gait={gait === 'trot' ? 'trot' : 'walk'}
+              kneeCoupling={kneeCoupling}
+              className="play-twin"
             />
           </div>
           <div className="stage-footer">
@@ -840,12 +803,12 @@ function App() {
           <div className="card-title">
             <div>
               <span className="eyebrow">ARTICULACIONES</span>
-              <h3>Cinco referencias</h3>
+              <h3>Nueve pivotes</h3>
             </div>
             <button
               className="text-link"
               onClick={() => {
-                setJointTargets([0, 0, 0, 0, 0]);
+                setJointTargets([0, 0, 0, 0, 0, 0, 0, 0, 0]);
                 setHead(0);
               }}
             >
@@ -873,6 +836,28 @@ function App() {
                 onChange={(e) => setJoint(i, +e.target.value)}
               />
               <output>{jointTargets[i]}°</output>
+            </div>
+          ))}
+          {[
+            'Rodilla delantera izquierda',
+            'Rodilla delantera derecha',
+            'Rodilla trasera izquierda',
+            'Rodilla trasera derecha',
+          ].map((name, knee) => (
+            <div className="servo-row passive-joint-row" key={name}>
+              <div>
+                <b>{name}</b>
+                <small>Pasiva Â· estimación del modelo</small>
+              </div>
+              <input
+                aria-label={name}
+                type="range"
+                min="-35"
+                max="35"
+                value={jointTargets[knee + 5]}
+                onChange={(e) => setJoint(knee + 5, +e.target.value)}
+              />
+              <output>{jointTargets[knee + 5]}Â°</output>
             </div>
           ))}
         </section>
@@ -919,6 +904,18 @@ function App() {
             </select>
           </label>
           <label>
+            Acoplamiento estimado de rodilla · {kneeCoupling.toFixed(1)}×
+            <input
+              aria-label="Acoplamiento estimado de rodilla pasiva"
+              type="range"
+              min="0"
+              max="1"
+              step="0.1"
+              value={kneeCoupling}
+              onChange={(e) => setKneeCoupling(+e.target.value)}
+            />
+          </label>
+          <label>
             Filtro IIR · {cutoff.toFixed(1)} Hz
             <input
               aria-label="Frecuencia de corte del filtro IIR"
@@ -930,6 +927,18 @@ function App() {
               onChange={(e) => setCutoff(+e.target.value)}
             />
           </label>
+          <div className="studio-twin-wrap">
+            <TwinSlot
+              expression={expression}
+              jointTargetsDeg={jointTargets}
+              walking={armed && motion !== 'En reposo' && motion !== 'Detenido'}
+              amplitudeDeg={amplitude}
+              frequencyHz={frequency}
+              gait={gait === 'trot' ? 'trot' : 'walk'}
+              kneeCoupling={kneeCoupling}
+              className="studio-twin"
+            />
+          </div>
           <div className="wave">
             <div />
           </div>

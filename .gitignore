@@ -20,6 +20,7 @@ web/test-results/
 .DS_Store
 Thumbs.db
 EWOK_V1.glb
+/ewok-v2*.glb
 
 __pycache__/
 .pytest_cache/

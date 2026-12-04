@@ -18,25 +18,24 @@ test('all seven sections navigate and stay in simulation mode', async ({ page })
   await expect(page.getByText('El hardware no está conectado')).toBeVisible();
 });
 
-test('Home avatar is a provisional four-legged V2 illustration with expressive OLED and USB-C tail', async ({
+test('Home loads the supplied nine-pivot V2 GLB and updates its OLED expression', async ({
   page,
 }) => {
   await page.goto('/');
-  const avatar = page.getByTestId('ewok-v2-avatar').first();
-  await expect(avatar).toHaveAttribute('aria-label', /EWOK cuadrúpedo V2, ilustración provisional/);
-  await expect(avatar.locator('.leg')).toHaveCount(4);
-  await expect(avatar.locator('.upper-segment')).toHaveCount(4);
-  await expect(avatar.locator('.passive-knee')).toHaveCount(4);
-  await expect(avatar.locator('.lower-segment')).toHaveCount(4);
-  await expect(avatar.locator('.flat-foot')).toHaveCount(4);
-  await expect(avatar.locator('.oled-screen')).toHaveAttribute('data-expression', 'Feliz');
-  await expect(avatar.locator('.usb-c-port')).toBeVisible();
-  await expect(page.getByText('Ilustración V2 provisional · simulación')).toBeVisible();
+  const twin = page.getByTestId('ewok-v2-twin').first();
+  await expect(twin).toHaveAttribute('data-joints', '9');
+  await expect(twin).toHaveAttribute('data-loaded-joints', '9');
+  await expect(twin.locator('canvas')).toBeVisible();
+  await expect(twin).toHaveAttribute('data-expression', 'Feliz');
+  const modelResponse = await page.request.get('/models/ewok-v2.glb');
+  expect(modelResponse.ok()).toBeTruthy();
+  expect(modelResponse.headers()['content-type']).toContain('model/gltf-binary');
+  await expect(page.getByText('Modelo EWOK V2 · simulación')).toBeVisible();
 
   await page.getByRole('button', { name: 'Personality', exact: true }).click();
   await page.getByRole('button', { name: 'Triste', exact: true }).click();
   await page.getByRole('button', { name: 'Home', exact: true }).click();
-  await expect(page.getByTestId('ewok-v2-avatar').first().locator('.oled-screen')).toHaveAttribute(
+  await expect(page.getByTestId('ewok-v2-twin').first()).toHaveAttribute(
     'data-expression',
     'Triste',
   );
@@ -62,9 +61,9 @@ test('simulated motion requires ARM, while STOP remains available', async ({ pag
   await page.getByRole('switch', { name: 'Cambiar armado simulado' }).click();
   await page.getByRole('button', { name: 'Avanzar' }).click();
   await expect(page.getByRole('status')).toContainText('Caminar · solo simulación');
-  await expect(page.getByTestId('ewok-v2-avatar').first()).toHaveClass(/walking/);
+  await expect(page.getByTestId('ewok-v2-twin').first()).toHaveAttribute('data-walking', 'true');
   await page.getByRole('button', { name: 'STOP' }).click();
-  await expect(page.getByTestId('ewok-v2-avatar').first()).not.toHaveClass(/walking/);
+  await expect(page.getByTestId('ewok-v2-twin').first()).toHaveAttribute('data-walking', 'false');
   await expect(page.getByRole('switch', { name: 'Cambiar armado simulado' })).toHaveAttribute(
     'aria-checked',
     'false',
@@ -104,7 +103,7 @@ test('personality controls update OLED preview expressions', async ({ page }) =>
   }
 });
 
-test('Studio control inputs update all analytical charts and model contract', async ({ page }) => {
+test('Studio controls nine model pivots and updates the analytical charts', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('slider', { name: 'Pata delantera izquierda' }).fill('12');
@@ -119,10 +118,13 @@ test('Studio control inputs update all analytical charts and model contract', as
     await expect(page.getByTestId(`chart-${graph}`).getByRole('img')).toBeVisible();
   }
   await expect(page.getByRole('heading', { name: 'Contrato de articulaciones' })).toBeVisible();
+  await expect(page.getByTestId('ewok-v2-twin')).toHaveAttribute('data-loaded-joints', '9');
+  await page.getByRole('slider', { name: 'Rodilla delantera izquierda' }).fill('12');
+  await expect(page.getByTestId('ewok-v2-twin')).toHaveAttribute('data-joints', '9');
   await expect(
     page.getByText('5 activas · 4 pasivas estimadas · 9 nodos declarados'),
   ).toBeVisible();
-  await expect(page.getByText('GLB pendiente')).toBeVisible();
+  await expect(page.getByText('GLB cargado')).toBeVisible();
 
   const references = page
     .getByTestId('chart-angular-references')
@@ -164,16 +166,51 @@ test('Studio analytical charts fit a mobile viewport', async ({ page }) => {
   expect(widths.document).toBeLessThanOrEqual(widths.viewport);
 });
 
-test('provisional quadruped illustration stays inside a mobile Home viewport', async ({ page }) => {
+test('3D twin stays inside a mobile Home viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  const avatar = page.getByTestId('ewok-v2-avatar').first();
-  const box = await avatar.boundingBox();
+  const twin = page.getByTestId('ewok-v2-twin').first();
+  const box = await twin.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
-  await expect(avatar.locator('.passive-knee')).toHaveCount(4);
+  await expect(twin).toHaveAttribute('data-loaded-joints', '9');
   await expect(page.getByText('SIMULACIÓN').first()).toBeVisible();
+});
+
+test('captures Home, Play and Studio model views on desktop and mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByTestId('ewok-v2-twin').first()).toHaveAttribute('data-loaded-joints', '9');
+  await page.screenshot({ path: '../artifacts/ewok-v2-home-desktop.png', fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByTestId('ewok-v2-twin').first()).toHaveAttribute('data-loaded-joints', '9');
+  await page.screenshot({ path: '../artifacts/ewok-v2-home-mobile.png', fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByTestId('ewok-v2-twin').last()).toHaveAttribute('data-loaded-joints', '9');
+  await page.screenshot({ path: '../artifacts/ewok-v2-play-desktop.png', fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await expect(page.getByTestId('ewok-v2-twin')).toHaveAttribute('data-loaded-joints', '9');
+  await page.screenshot({ path: '../artifacts/ewok-v2-studio-mobile.png', fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByTestId('ewok-v2-twin').first()).toHaveAttribute('data-loaded-joints', '9');
+  await page.screenshot({ path: '../artifacts/ewok-v2-home-desktop.png', fullPage: true });
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByTestId('ewok-v2-twin').last()).toHaveAttribute('data-loaded-joints', '9');
+  await page.screenshot({ path: '../artifacts/ewok-v2-play-mobile.png', fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await expect(page.getByTestId('ewok-v2-twin')).toHaveAttribute('data-loaded-joints', '9');
+  await page.screenshot({ path: '../artifacts/ewok-v2-studio-desktop.png', fullPage: true });
 });
 
 test('automatic theme follows system preference and saves the selection', async ({ page }) => {

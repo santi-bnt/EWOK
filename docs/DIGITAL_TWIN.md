@@ -1,35 +1,23 @@
 # Gemelo digital EWOK V2
 
-## Geometría que debe entregar CAD
+## Fuente y fidelidad
 
-El GLB final se desarrollará fuera de este repositorio. EWOK V1 se conserva solo como referencia histórica y no forma parte del gemelo V2. La aplicación debe cargar una ruta configurable cuando exista `ewok-v2.glb`; mientras tanto conserva el avatar de simulación simplificado y lo identifica como modelo provisional.
+`web/public/models/ewok-v2.glb` es una copia byte a byte del candidato más reciente recibido localmente, con SHA-256 `b951db5a2377fc13ead34a93225d5eee03fdcd4fd944ee539979a6f16b8043fb`. Contiene las orejas `ear_left`/`ear_right` y nueve nodos nombrados: cuatro caderas, cuatro rodillas y `head_yaw`. No contiene animaciones ni skin. La vista clona la escena en Three.js y no aplica ninguna escala ni sustituye la geometría.
 
-## Contrato de articulaciones
+El manifiesto mencionado junto con el adjunto, `ewok-v2.manifest.json`, no está disponible en el workspace. Por ello este GLB se identifica como el candidato más reciente, no como un V2.2 aprobado. No se fijan dimensiones, pivotes, ejes o límites mecánicos a partir de su ausencia. El sistema valida la presencia de los nueve nombres y conserva las matrices originales.
 
-El nodo raíz recomendado es `ewok_root`. Nueve nodos móviles estables deben tener identificadores semánticos, independientemente de sus nombres visuales:
+## Articulaciones y ecuaciones de la simulación
 
-| Identificador lógico | Tipo | Componente |
-|---|---|---|
-| `front_left_hip` | Activa | SG90 de pata frontal izquierda |
-| `front_right_hip` | Activa | SG90 de pata frontal derecha |
-| `rear_left_hip` | Activa | SG90 de pata trasera izquierda |
-| `rear_right_hip` | Activa | SG90 de pata trasera derecha |
-| `head_yaw` | Activa | SG90 de giro horizontal de cabeza |
-| `front_left_knee` | Pasiva | Tornillo M3 + ligas elásticas |
-| `front_right_knee` | Pasiva | Tornillo M3 + ligas elásticas |
-| `rear_left_knee` | Pasiva | Tornillo M3 + ligas elásticas |
-| `rear_right_knee` | Pasiva | Tornillo M3 + ligas elásticas |
+- Activas: `front_left_hip`, `front_right_hip`, `rear_left_hip`, `rear_right_hip`, `head_yaw`.
+- Pasivas: `front_left_knee`, `front_right_knee`, `rear_left_knee`, `rear_right_knee`; siempre se etiquetan como estimadas.
+- La marcha consume `gaitPhaseOffsets` y `gaitReferences` de `packages/control`, con fase `φₖ₊₁ = wrap(φₖ + 2π f Δt)`. La amplitud y frecuencia proceden de Studio; no se aplican filtros a la trayectoria renderizada.
+- El modo de acoplamiento visual de rodilla usa `θ̂_knee,i = b_knee,i − κ θ_hip,i`, `0 ≤ κ ≤ 1`. `b_knee` es el ajuste manual de Studio y `κ` inicia en cero. Esto no representa rigidez de liga, carga ni posición medida.
+- Para la visualización provisional se usa eje local Z en los nodos de las patas y Y en `head_yaw`, inferidos del marco Y-up y la geometría del candidato. Estos ejes deben ser confirmados contra el manifiesto antes de tratar la animación como contrato del CAD. No se envían al firmware.
 
-El manifest debe especificar pivote local, eje de giro, unidades, límites visuales CAD y geometría de segmentos. Esos límites no equivalen a límites de seguridad del servo y no se usan para calibrarlo.
+## OLED, cámara y rendering
 
-## Semántica de simulación
+La expresión se dibuja en un canvas monocromático 128×64 y se aplica a `oled_window`. La malla fuente carece de UV, así que se clona en memoria y se agrega el mapeo usando sus coordenadas Y/Z existentes; no se cambian vértices, medidas ni archivo GLB. Orbitar y hacer zoom solo alteran cámara. Hay iluminación hemisférica/direccional y sombra del modelo. Los controles 3D están presentes en Home, Play y Studio, también en viewport móvil, y muestran fallback de carga.
 
-La consigna angular activa se toma del núcleo de control. El ángulo de rodilla es una salida estimada del modelo geométrico parametrizado y de la hipótesis elástica seleccionada; nunca se llama medido. Longitudes, rigidez, precarga, masa y fricción no se conocen hasta recibir CAD y medir materiales, por tanto deben seguir como parámetros sin valor operativo validado. No existe cálculo de contacto, equilibrio o locomoción física en este gemelo inicial.
+## Límites
 
-La carga del GLB debe validar los nueve identificadores antes de iniciar la animación y fallar de forma segura a la representación provisional si falta un nodo, el archivo o la ruta. El modo hardware continuará separado del modo simulación.
-
-## Manifest declarativo
-
-`web/src/twin/ewokV2Manifest.ts` mantiene el contrato tipado y la lista de nueve articulaciones aunque el GLB no exista todavía. `EWOK_V2_MODEL_MANIFEST` declara `/models/ewok-v2.glb`, unidades SI y los nodos lógicos esperados. `glbNodeName`, `pivotLocalM`, `axisLocal` y `visualLimitsRad` permanecen `null` hasta que el CAD V2 aprobado defina el mapeo y la geometría. Los límites visuales nunca se reutilizan como calibración ni límites de seguridad.
-
-El validador de nodos marca incompleto el modelo mientras falte cualquier mapeo. Las rodillas llevan `estimatedOnly: true`; el manifest no define realimentación ni valores de resorte. La UI conserva el avatar geométrico de simulación y no intenta descargar el archivo ausente. No se agrega Three.js hasta disponer del CAD y de la convención validada de unidades, ejes y pivotes.
+Toda postura y articulación de esta vista es simulada. Las rodillas son estimaciones; la orientación de pivotes depende de un eje visual aún no confirmado por el manifiesto. La vista no modela contacto, ligas, tolerancias, carga, tensión, consumo ni respuesta del SG90. No valida marcha real ni habilita movimiento físico.

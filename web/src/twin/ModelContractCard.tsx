@@ -20,10 +20,11 @@ export function ModelContractCard() {
           {EWOK_V2_MODEL_MANIFEST.joints.length} nodos declarados
         </p>
       </div>
-      <span className="model-contract-state">GLB pendiente</span>
+      <span className="model-contract-state">GLB cargado</span>
       <small>
-        El avatar simplificado sigue en uso. Pivotes, ejes y límites visuales quedan sin definir
-        hasta recibir el CAD aprobado.
+        Geometría y escala originales del archivo. Cuatro rodillas pasivas se muestran como
+        estimaciones. Falta el manifiesto adjunto para validar los ejes visuales; esta simulación no
+        habilita movimiento físico.
       </small>
     </section>
   );

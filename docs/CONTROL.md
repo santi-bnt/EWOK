@@ -40,6 +40,12 @@ Las gráficas usan el núcleo `packages/control` y controles de simulación. No 
 
 Los datos se recalculan desde los controles cada render. No se simulan dinámicas de motor, carga, contacto, tensión, error de posición ni realimentación del SG90. La respuesta idealizada no prueba estabilidad de marcha ni desplazamiento físico.
 
+## Gemelo digital
+
+El renderer de `web/src/twin/EwokTwin.tsx` consume los mismos `gaitPhaseOffsets`/`gaitReferences` que las curvas Studio y conserva el GLB sin escala adicional. La fase visual avanza con `φₖ₊₁ = wrap(φₖ + 2π f Δt)` usando delta de frame acotado a 50 ms. Cuatro rodillas pasivas se presentan como estimaciones según `θ̂_knee = b_knee − κ θ_hip`; `b_knee` es la consigna manual simulada y `κ` inicia en cero y se ajusta en Studio. Sin caracterización de ligas/masa/contacto esto no es un modelo físico ni una medición.
+
+La animación visual interpreta Z local como eje de cadera/rodilla y Y local como eje de giro de cabeza según el marco observado del candidato GLB. El archivo `ewok-v2.manifest.json` no estaba disponible al integrar; esos ejes no son un contrato aprobado y no se envían al firmware. La textura OLED genera una expresión blanca 128×64 en el mesh existente, agregando UV a una copia en memoria porque el GLB no incluye atributo UV; la posición de vértices y la fuente permanecen intactas.
+
 ## Núcleo C portable y runtime KL25
 
 `firmware/control/ewok_control.c` implementa las primitivas C99 compartidas con pruebas host; `ewok_runtime.c` mantiene cinco referencias y trayectorias quinticas. Para cada articulación usa `q(t)=q0+(q1-q0)(10u³−15u⁴+6u⁵)`, `u=t/T`, y elige `T=max(1.875·d/vmax, sqrt(5.773502691896258·d/amax), cbrt(60·d/jmax))`. Los límites V/A/J y la posición inicial son entradas obligatorias, no constantes mecánicas por defecto. La trayectoria no se filtra: evita retrasar el perfil temporal; IIR sigue disponible para señales no críticas, pero no se intercala en la consigna del servo.

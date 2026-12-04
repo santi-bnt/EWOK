@@ -396,6 +396,70 @@ button:disabled {
   align-items: center;
   justify-content: center;
 }
+.ewok-twin {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #f2ebe3;
+  touch-action: pan-y;
+}
+.home-twin {
+  width: 100%;
+  height: 100%;
+  min-height: 205px;
+  z-index: 1;
+}
+.home-twin .twin-sim-label {
+  display: none;
+}
+.play-twin {
+  width: min(100%, 420px);
+  height: 250px;
+  z-index: 1;
+}
+.studio-twin {
+  width: 100%;
+  height: 210px;
+  margin-top: 14px;
+  border: 1px solid var(--border);
+}
+.twin-sim-label {
+  position: absolute;
+  left: 10px;
+  bottom: 9px;
+  z-index: 1;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1px solid #e1d5c8;
+  background: #fffaf4e8;
+  color: #6e6258;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+.twin-fallback,
+.twin-loading {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 210px;
+  padding: 20px;
+  color: #6e6258;
+  text-align: center;
+  font-size: 12px;
+}
+.twin-fallback {
+  background: var(--sub);
+}
+.passive-joint-row small {
+  color: var(--muted);
+}
+.studio-twin-wrap {
+  margin-top: 12px;
+}
 .orb {
   position: absolute;
   border-radius: 50%;
@@ -1231,6 +1295,10 @@ button:disabled {
   flex: 1;
   display: grid;
   place-items: center;
+  min-height: 230px;
+}
+.play-mascot > .ewok-twin {
+  flex: 1;
   min-height: 230px;
 }
 .stage-glow {

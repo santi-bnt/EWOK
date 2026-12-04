@@ -1,6 +1,6 @@
 # Plan de desarrollo EWOK
 
-## Estado al 2026-12-02
+## Estado al 2026-12-04
 
 | Fase | Estado | Evidencia y pendiente |
 |---|---|---|
@@ -8,12 +8,12 @@
 | 1. Núcleo de control | Implementada en TS y C; runtime KL25 enlazado | Núcleo C99 y runtime de cinco articulaciones compartidos con vectores TS. La KL25 avanza el runtime solo con estado persistido; falta el adaptador y el mapeo PWM, así que el gate sigue cerrado. |
 | 2. Cinemática y locomoción | Simulación matemática | Marchas diagonal/secuencial, asimetría, transiciones, cinemática de dos segmentos y rodilla pasiva estimada. No demuestra locomoción física. |
 | 3. Protocolo y ESP32 | Compila; movimiento bloqueado | CI PlatformIO ESP32 PASS. La ruta solo retransmite STOP/DISARM; journal y HMAC portables aún no están conectados al comando activo. |
-| 4. Firmware NXP | KL25 production y banco compilan | KL25 production PlatformIO y target de banco PASS local/CI; PWM remoto sigue apagado sin FlashIAP, pose, calibración y mapper. OLED de producción y validación física pendientes. |
-| 5. Aplicación web | Publicada y verificada | Siete secciones, diseño responsive, simulación separada, diagrama eléctrico y Studio con cinco gráficas; Vercel público en `ewok-sooty.vercel.app`. `ewok.vercel.app` ya está ocupado. |
-| 6. Gemelo digital y Studio | Preparado para V2 | Manifiesto de nueve articulaciones (cinco activas/cuatro pasivas), modelo visual provisional reemplazable; CAD aún no disponible. EWOK_V1.glb solo histórico y excluido. |
+| 4. Firmware NXP | Producción fail-closed; banco endurecido | Los límites del banco requieren valores/documentación del SG90 local; ARM repetido, referencias antiguas y tareas seriales ilimitadas se bloquearon. `pytest` 7/7 PASS. El build de banco local no llega a compilar por Mbed `imp` ausente en Python 3.12. No hay FlashIAP KL25 habilitado ni reserva de sectores demostrada; movimiento de producción continúa bloqueado. |
+| 5. Aplicación web | Twin local integrado; publicación pendiente | React Three Fiber carga el GLB candidato con transformaciones originales en Home, Play y Studio; tema y simulación siguen separados. Playwright Chromium 14/14 PASS. Publicación Vercel pendiente de esta revisión. |
+| 6. Gemelo digital y Studio | Integración visual V2 en simulación | Copia web byte a byte del candidato más reciente con orejas y nueve nodos (`b951db5a…8043fb`); sin escala añadida, nueve pivotes animables, OLED y controles de órbita. Falta `ewok-v2.manifest.json`; por tanto ejes y versión V2.2 no se dan por aprobados y el gemelo no habilita hardware. No se genera ni edita CAD/STL/GLB de origen. |
 | 7. Personalidad y voz | UI simulada implementada | Expresiones OLED y comandos manuales/de voz en navegador. Driver OLED del firmware pendiente de placa/controlador comprobado. |
-| 8. Integración y auditoría | CI PASS | GitHub Actions run 47036417221: software/Playwright, CMake/CTest control+security+protocol+bridge, PlatformIO KL25/bench/ESP32, y pytest 3/3, todo PASS. |
-| 9. Preparación física | Procedimiento de banco preparado; pruebas pendientes | Instrucciones de conexión y secuencia en `firmware/kl25-bench/README.md`. No se ha conectado placa/servo y no hay validación física. |
+| 8. Integración y auditoría | Validación local parcial | Web lint/build y Playwright 14/14 PASS; ESP32 PlatformIO PASS; banco host 8/8 PASS. CMake/CTest no están instalados/en PATH; PlatformIO KL25 falla antes del código por incompatibilidad Mbed/Python 3.12. Actions y deployment se deben comprobar tras publicar. |
+| 9. Preparación física | Procedimiento actualizado; hardware pendiente | `firmware/kl25-bench/README.md` documenta token de límites, orden aislado UART/I²C/OLED/PWM y STOP. No hay placa, servo ni OpenSDA probados; no existe validación física. |
 
 ## Criterios globales
 
@@ -26,8 +26,15 @@
 
 ## Próximos pasos
 
-1. Integrar FlashIAP, HMAC de extremo a extremo y provisioning; mantener movimiento bloqueado hasta validar.
-2. Verificar cableado y calibración con el procedimiento de banco, sin habilitar locomoción hasta validar límites mecánicos y eléctricos.
-3. Completar pruebas aisladas de PWM, UART, I²C/OLED y revisar OpenSDA de la placa concreta.
-4. Revisar archivos publicados y secretos; commit organizado, push normal y comprobar Actions.
-5. Mantener el gate de movimiento físico cerrado hasta terminar seguridad, calibración supervisada y validación del robot.
+1. Recuperar el manifiesto V2.2 firmado/aprobado y confirmar ejes/límites visuales antes de cerrar el contrato del twin.
+2. Seleccionar una HAL FTFA compatible con KL25, reservar sectores de flash en linker y probar journal ante cortes; definir provisión de claves/MAC compatible con el modelo de amenaza.
+3. Ejecutar el build de banco con toolchain soportado (Mbed heredado requiere Python anterior a 3.12) y completar CI de placa.
+4. Revisar artefactos/secretos, commit y push normal; comprobar Actions y Vercel después de las pruebas.
+5. Mantener el gate remoto cerrado hasta completar calibración supervisada y validación eléctrica/mecánica con hardware real.
+
+## Cierre técnico de esta continuación
+
+- OLED del firmware de banco: transacciones acotadas a ocho bytes con procesamiento prioritario de STOP/DISARM entre bloques; regresión host incorporada.
+- ESP32 compila localmente para `esp32dev`. Esto no es prueba de conectividad ni autenticación en placa.
+- GLB V2 candidato queda integrado sin reescalar ni editar el archivo fuente; el manifiesto oficial continúa pendiente y no se afirman unidades/ejes definitivos.
+- Los resultados finales, publicación y limitaciones están registrados en `docs/TEST_RESULTS.md`.

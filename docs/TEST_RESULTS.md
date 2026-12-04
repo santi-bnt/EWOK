@@ -1,5 +1,14 @@
 # Resultados verificables
 
+## 2026-12-04 — Revisión final antes de publicación
+
+- `firmware/esp32`: `pio run -d firmware/esp32`: **PASS**, PlatformIO `esp32dev`; RAM 45,896/327,680 B (14.0%), flash 792,937/1,310,720 B (60.5%). Build solamente; no flasheado ni probado en placa.
+- Firmware de banco host: `python -m pytest firmware/kl25-bench/tests -q`: **PASS 8/8**, incluida la regresión de transferencias I²C limitadas y lectura prioritaria de STOP entre bloques.
+- `git diff --check`: **PASS**.
+- Web en esta revisión: `lint` y `build` **PASS**; Playwright Chromium **14/14 PASS**, incluidas vistas escritorio/móvil de Home, Play y Studio. Vite avisa que el chunk del twin supera 500 kB.
+- La compilación KL25 sigue sin evidencia local válida: Mbed heredado falla antes del código EWOK con Python 3.12 (`imp` eliminado). No se registra como compilación aprobada.
+- No hubo pruebas físicas. El gate de movimiento remoto permanece cerrado; no hay validación de servo, OLED, latencia STOP en placa o locomoción.
+
 ## 2026-12-02 — Continuación desde `c749388`
 
 ### Control y protocolo
@@ -56,3 +65,22 @@
 ### Publication
 
 GitHub Actions run [47036417221](https://github.com/santi-bnt/EWOK/actions/runs/47036417221) passed all three jobs: software (including Playwright), portable-c (all CMake/CTest suites), and board-firmware (KL25 production, isolated bench, ESP32, and bench guards).
+
+## 2026-12-04 — Integración del gemelo V2 y endurecimiento del banco
+
+### Web y gemelo digital
+
+- `web`: `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`: **PASS**. Build genera el chunk del twin de 966.48 kB sin comprimir / 261.19 kB gzip; Vite conserva su aviso de chunk >500 kB.
+- Playwright Chromium: `npm.cmd run test:e2e -- --workers=1`: **PASS 14/14**, incluye GET del GLB, presencia de nueve pivotes nombrados, OLED, controles Studio, siete secciones, simulación/STOP y responsive.
+- Capturas inspeccionadas en escritorio y móvil: `artifacts/ewok-v2-{home,play,studio}-{desktop,mobile}.png`.
+- `web/public/models/ewok-v2.glb` coincide byte a byte con el candidato más reciente disponible (SHA-256 `b951db5a2377fc13ead34a93225d5eee03fdcd4fd944ee539979a6f16b8043fb`). El manifiesto de pivotes no estaba en el workspace; la versión y ejes visuales no se declaran aprobados.
+
+### Control, protocolo y firmware
+
+- `packages/control`: `npm.cmd test`: **PASS**, 3 archivos / 16 pruebas; `npm.cmd run typecheck`: **PASS**.
+- Firmware de banco host: `python -m pytest firmware/kl25-bench/tests -q`: **PASS 7/7**.
+- Binarios portables disponibles: `build/protocol-final/test_protocol.exe` y `build/bridge-v2/test_bridge.exe`: **PASS**. Los ejecutables nativos de control, auth y journal fueron bloqueados por Application Control y no se contabilizan como ejecutados.
+- CMake/CTest no están instalados ni en `PATH`; no se ejecutó CTest en esta revisión.
+- PlatformIO KL25 producción y banco: ambos fallan antes de compilar código EWOK con `ModuleNotFoundError: No module named 'imp'` en el paquete heredado Mbed al usar Python 3.12. Los builds anteriores no sustituyen este resultado de esta revisión.
+- Auditoría FlashIAP: el target KL25 no habilita `DEVICE_FLASH` ni incluye el HAL FTFA `flash_api`; el linker no reserva bancos del journal. No se añadió adapter directo sin reserva ni pruebas de corte. HMAC, provisión de clave y epoch persistente siguen fuera del camino UART activo; el gate remoto sigue cerrado.
+- No se conectó FRDM-KL25Z, SG90, OLED ni ESP32; no hay validación física, calibración confirmada ni prueba de locomoción.

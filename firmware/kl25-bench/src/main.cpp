@@ -12,6 +12,10 @@ constexpr uint32_t kRampIntervalMs = 20;
 constexpr uint32_t kRampMaxDurationMs = 30000;
 constexpr uint32_t kArmMaxDurationMs = 30000;
 constexpr size_t kLineCapacity = 96;
+constexpr size_t kConsoleByteBudget = 16;
+constexpr size_t kAuxByteBudget = 8;
+constexpr size_t kConsoleTxCapacity = 512;
+constexpr size_t kI2cPayloadBudget = 8;
 
 /* OpenSDA VCOM on this Mbed target is PTA2 TX / PTA1 RX (UART0).
  * Production UART1 pins PTE0/PTE1 remain free for the isolated wire test. */
@@ -23,7 +27,11 @@ Timer uptime;
 
 char line[kLineCapacity]{};
 size_t lineLength = 0;
+char consoleTx[kConsoleTxCapacity]{};
+size_t consoleTxHead = 0;
+size_t consoleTxCount = 0;
 bool limitsValid = false;
+bool limitsAttested = false;
 uint32_t pulseMinUs = 0;
 uint32_t pulseMaxUs = 0;
 bool armed = false;
@@ -31,14 +39,47 @@ bool pwmActive = false;
 bool rampActive = false;
 bool oledSessionReady = false;
 uint8_t oledAddress7 = 0;
+bool i2cScanActive = false;
+uint8_t i2cScanAddress = 0x08;
+bool i2cScanFound = false;
+enum class AuxTest : uint8_t { None, Uart, Oled };
+AuxTest auxTest = AuxTest::None;
+bool uartTestActive = false;
+size_t uartTxIndex = 0;
+size_t uartRxIndex = 0;
+uint32_t uartTestStartedMs = 0;
+bool oledDrawActive = false;
+bool i2cTransferBusy = false;
+uint8_t oledPage = 0;
+uint8_t oledColumn = 0;
 uint32_t pulseCurrentUs = 0;
 uint32_t rampTargetUs = 0;
 uint32_t lastRampStepMs = 0;
 uint32_t rampStartedMs = 0;
 uint32_t armedStartedMs = 0;
+uint32_t stopGeneration = 0;
+
+void poll_console();
 
 void print(const char* message) {
-  console.write(message, std::strlen(message));
+  if (message == nullptr) return;
+  for (size_t i = 0; message[i] != '\0'; ++i) {
+    if (consoleTxCount == kConsoleTxCapacity) break;
+    const size_t tail = (consoleTxHead + consoleTxCount) % kConsoleTxCapacity;
+    consoleTx[tail] = message[i];
+    ++consoleTxCount;
+  }
+}
+
+void console_tx_tick() {
+  size_t budget = kConsoleByteBudget;
+  while (budget > 0u && consoleTxCount > 0u && console.writable()) {
+    const char byte = consoleTx[consoleTxHead];
+    if (console.write(&byte, 1u) != 1) return;
+    consoleTxHead = (consoleTxHead + 1u) % kConsoleTxCapacity;
+    --consoleTxCount;
+    --budget;
+  }
 }
 
 void print_u32(uint32_t value) {
@@ -48,7 +89,13 @@ void print_u32(uint32_t value) {
     digits[count++] = static_cast<char>('0' + (value % 10u));
     value /= 10u;
   } while (value != 0u && count < sizeof(digits));
-  while (count > 0u) console.write(&digits[--count], 1);
+  while (count > 0u) {
+    const char digit = digits[--count];
+    if (consoleTxCount == kConsoleTxCapacity) break;
+    const size_t tail = (consoleTxHead + consoleTxCount) % kConsoleTxCapacity;
+    consoleTx[tail] = digit;
+    ++consoleTxCount;
+  }
 }
 
 void print_status() {
@@ -64,10 +111,17 @@ void print_status() {
 }
 
 void stop_outputs(const char* reason) {
+  /* Disable the electrical signal before touching diagnostics or state. */
+  servoSignal.write(0.0f);
   rampActive = false;
   armed = false;
   pwmActive = false;
-  servoSignal.write(0.0f);
+  pulseCurrentUs = 0u;
+  rampTargetUs = 0u;
+  lastRampStepMs = 0u;
+  rampStartedMs = 0u;
+  armedStartedMs = 0u;
+  ++stopGeneration;
   print("STOP: PWM disabled; ");
   print(reason);
   print("\r\n");
@@ -108,8 +162,9 @@ char* next_token(char** cursor) {
 }
 
 bool in_limits(uint32_t value) {
-  return limitsValid && value >= pulseMinUs && value <= pulseMaxUs &&
-         value > 0u && value < kFrameUs;
+  return limitsValid && limitsAttested && value >= pulseMinUs &&
+         value <= pulseMaxUs && pulseMinUs > 0u && pulseMinUs < pulseMaxUs &&
+         pulseMaxUs < kFrameUs;
 }
 
 bool set_signal(uint32_t pulseUs) {
@@ -121,21 +176,63 @@ bool set_signal(uint32_t pulseUs) {
 }
 
 bool send_oled_command(uint8_t address7, const uint8_t* data, size_t length) {
-  oledBus.start();
-  bool ok = oledBus.write(static_cast<int>(address7 << 1)) == 1;
-  ok = ok && oledBus.write(0x00) == 1;
-  for (size_t i = 0; ok && i < length; ++i) ok = oledBus.write(data[i]) == 1;
-  oledBus.stop();
-  return ok;
+  if (data == nullptr) return false;
+  const uint32_t generation = stopGeneration;
+  size_t offset = 0u;
+  i2cTransferBusy = true;
+  do {
+    poll_console();
+    if (generation != stopGeneration) {
+      i2cTransferBusy = false;
+      return false;
+    }
+    const size_t count = length - offset > kI2cPayloadBudget
+                             ? kI2cPayloadBudget
+                             : length - offset;
+    oledBus.start();
+    bool ok = oledBus.write(static_cast<int>(address7 << 1)) == 1;
+    ok = ok && oledBus.write(0x00) == 1;
+    for (size_t i = 0; ok && i < count; ++i)
+      ok = oledBus.write(data[offset + i]) == 1;
+    oledBus.stop();
+    if (!ok) {
+      i2cTransferBusy = false;
+      return false;
+    }
+    offset += count;
+  } while (offset < length);
+  i2cTransferBusy = false;
+  return generation == stopGeneration;
 }
 
 bool send_oled_data(uint8_t address7, const uint8_t* data, size_t length) {
-  oledBus.start();
-  bool ok = oledBus.write(static_cast<int>(address7 << 1)) == 1;
-  ok = ok && oledBus.write(0x40) == 1;
-  for (size_t i = 0; ok && i < length; ++i) ok = oledBus.write(data[i]) == 1;
-  oledBus.stop();
-  return ok;
+  if (data == nullptr) return false;
+  const uint32_t generation = stopGeneration;
+  size_t offset = 0u;
+  i2cTransferBusy = true;
+  do {
+    poll_console();
+    if (generation != stopGeneration) {
+      i2cTransferBusy = false;
+      return false;
+    }
+    const size_t count = length - offset > kI2cPayloadBudget
+                             ? kI2cPayloadBudget
+                             : length - offset;
+    oledBus.start();
+    bool ok = oledBus.write(static_cast<int>(address7 << 1)) == 1;
+    ok = ok && oledBus.write(0x40) == 1;
+    for (size_t i = 0; ok && i < count; ++i)
+      ok = oledBus.write(data[offset + i]) == 1;
+    oledBus.stop();
+    if (!ok) {
+      i2cTransferBusy = false;
+      return false;
+    }
+    offset += count;
+  } while (offset < length);
+  i2cTransferBusy = false;
+  return generation == stopGeneration;
 }
 
 bool i2c_ack(uint8_t address7) {
@@ -146,22 +243,42 @@ bool i2c_ack(uint8_t address7) {
 }
 
 void scan_i2c() {
-  print("I2C1 scan PTC11/SDA J1-15, PTC10/SCL J1-13: ");
-  bool found = false;
-  for (uint8_t address = 0x08; address <= 0x77; ++address) {
-    if (i2c_ack(address)) {
-      print("ACK 0x");
-      constexpr char hex[] = "0123456789ABCDEF";
-      char value[2] = {hex[address >> 4], hex[address & 0x0Fu]};
-      console.write(value, sizeof(value));
-      print(" ");
-      found = true;
-    }
+  if (armed || pwmActive || rampActive || auxTest != AuxTest::None ||
+      i2cScanActive) {
+    print("NACK: I2C test requires DISARMED and PWM off\r\n");
+    return;
   }
-  print(found ? "\r\n" : "none detected\r\n");
+  print("I2C1 scan started; one address per loop, PTC11/SDA J1-15, PTC10/SCL J1-13\r\n");
+  i2cScanAddress = 0x08;
+  i2cScanFound = false;
+  i2cScanActive = true;
+}
+
+void i2c_scan_tick() {
+  if (!i2cScanActive || armed || pwmActive) return;
+  if (i2c_ack(i2cScanAddress)) {
+    constexpr char hex[] = "0123456789ABCDEF";
+    char message[] = "ACK 0x00\r\n";
+    message[6] = hex[i2cScanAddress >> 4];
+    message[7] = hex[i2cScanAddress & 0x0Fu];
+    print(message);
+    i2cScanFound = true;
+  }
+  if (i2cScanAddress == 0x77u) {
+    i2cScanActive = false;
+    print(i2cScanFound ? "I2C1 scan complete\r\n"
+                       : "I2C1 scan complete; none detected\r\n");
+    return;
+  }
+  ++i2cScanAddress;
 }
 
 void oled_ssd1306_test(uint8_t address7) {
+  if (armed || pwmActive || rampActive || auxTest != AuxTest::None ||
+      i2cScanActive || oledDrawActive) {
+    print("NACK: OLED test requires DISARMED and PWM off\r\n");
+    return;
+  }
   if (!i2c_ack(address7)) {
     print("OLED: no I2C ACK at supplied 7-bit address; no display command sent\r\n");
     return;
@@ -181,44 +298,79 @@ void oled_ssd1306_test(uint8_t address7) {
     print("OLED: I2C NACK while setting SSD1306 test window\r\n");
     return;
   }
-  uint8_t checker[32]{};
-  for (size_t page = 0; page < 8; ++page) {
-    for (size_t offset = 0; offset < 128; offset += sizeof(checker)) {
-      for (size_t i = 0; i < sizeof(checker); ++i)
-        checker[i] = ((page + offset / sizeof(checker)) & 1u) ? 0x55u : 0xAAu;
-      if (!send_oled_data(address7, checker, sizeof(checker))) {
-        print("OLED: I2C NACK while drawing checkerboard\r\n");
-        return;
-      }
-    }
-  }
   oledAddress7 = address7;
-  oledSessionReady = true;
-  print("OLED SSD1306 init sent; DISPLAY OFF before disconnecting\r\n");
+  oledPage = 0u;
+  oledColumn = 0u;
+  oledDrawActive = true;
+  print("OLED init sent; checkerboard drawing asynchronously; PWM must remain off\r\n");
+}
+
+void oled_draw_tick() {
+  if (!oledDrawActive || armed || pwmActive) return;
+  uint8_t checker[32]{};
+  const size_t stripe = oledColumn / sizeof(checker);
+  for (size_t i = 0; i < sizeof(checker); ++i)
+    checker[i] = ((oledPage + stripe) & 1u) ? 0x55u : 0xAAu;
+  const uint8_t window[] = {0x21, oledColumn,
+                            static_cast<uint8_t>(oledColumn + sizeof(checker) - 1u),
+                            0x22, oledPage, oledPage};
+  if (!send_oled_command(oledAddress7, window, sizeof(window)) ||
+      !send_oled_data(oledAddress7, checker, sizeof(checker))) {
+    oledDrawActive = false;
+    print("OLED: I2C NACK while drawing checkerboard\r\n");
+    return;
+  }
+  oledColumn = static_cast<uint8_t>(oledColumn + sizeof(checker));
+  if (oledColumn >= 128u) {
+    oledColumn = 0u;
+    ++oledPage;
+  }
+  if (oledPage >= 8u) {
+    oledDrawActive = false;
+    oledSessionReady = true;
+    print("OLED checkerboard complete; DISPLAY OFF before disconnecting\r\n");
+  }
 }
 
 void test_uart1() {
-  print("UART1 loopback: connect J2-18 TX(PTE0) to J2-20 RX(PTE1), then type UART TEST\r\n");
+  if (armed || pwmActive || rampActive || auxTest != AuxTest::None ||
+      i2cScanActive || oledDrawActive) {
+    print("NACK: UART test requires DISARMED and PWM off\r\n");
+    return;
+  }
+  print("UART1 loopback started; connect J2-18 TX(PTE0) to J2-20 RX(PTE1)\r\n");
+  uartTxIndex = 0u;
+  uartRxIndex = 0u;
+  uartTestStartedMs = static_cast<uint32_t>(uptime.read_ms());
+  uartTestActive = true;
+  auxTest = AuxTest::Uart;
+}
+
+void uart_test_tick(uint32_t nowMs) {
   static const char probe[] = "EWOK-UART-LOOPBACK\r\n";
-  uart1.set_blocking(false);
-  while (uart1.readable()) {
-    char discard;
-    (void)uart1.read(&discard, 1);
+  if (!uartTestActive || armed || pwmActive) return;
+  size_t budget = kAuxByteBudget;
+  while (budget > 0u && uartTxIndex < sizeof(probe) - 1u && uart1.writable()) {
+    if (uart1.write(&probe[uartTxIndex], 1u) != 1) break;
+    ++uartTxIndex;
+    --budget;
   }
-  (void)uart1.write(probe, sizeof(probe) - 1u);
-  const uint32_t start = static_cast<uint32_t>(uptime.read_ms());
-  size_t received = 0;
-  while (static_cast<uint32_t>(uptime.read_ms()) - start < 100u &&
-         received < sizeof(probe) - 1u) {
-    if (uart1.readable()) {
-      char byte;
-      if (uart1.read(&byte, 1) == 1 && byte == probe[received]) ++received;
-      else received = 0;
-    }
+  while (budget > 0u && uart1.readable()) {
+    char byte = 0;
+    if (uart1.read(&byte, 1u) != 1) break;
+    if (uartRxIndex < uartTxIndex && byte == probe[uartRxIndex]) ++uartRxIndex;
+    else uartRxIndex = 0u;
+    --budget;
   }
-  print(received == sizeof(probe) - 1u ? "UART1 PASS (loopback observed)\r\n"
-                                       : "UART1 FAIL/no loopback; no remote protocol tested\r\n");
-  uart1.set_blocking(true);
+  if (uartRxIndex == sizeof(probe) - 1u) {
+    uartTestActive = false;
+    auxTest = AuxTest::None;
+    print("UART1 PASS (loopback observed)\r\n");
+  } else if (nowMs - uartTestStartedMs >= 100u) {
+    uartTestActive = false;
+    auxTest = AuxTest::None;
+    print("UART1 FAIL/no loopback; no remote protocol tested\r\n");
+  }
 }
 
 void begin_ramp(uint32_t targetUs) {
@@ -243,9 +395,9 @@ void handle_line(char* input) {
   if (command == nullptr) return;
 
   if (std::strcmp(command, "HELP") == 0) {
-    print("Commands: HELP STATUS LIMITS <min_us> <max_us> ARM <start_us> RAMP <target_us> STOP\r\n");
+    print("Commands: HELP STATUS LIMITS <min_us> <max_us> <model>@<datasheet_ref> CONFIRMED ARM <start_us> RAMP <target_us> STOP\r\n");
     print("          UART TEST I2C SCAN OLED SSD1306 <addr7> DISPLAY OFF\r\n");
-    print("Limits are operator-entered per unloaded servo; not stored; no defaults.\r\n");
+    print("LIMITS attests exact servo documentation plus unloaded local calibration; values are RAM-only; no defaults.\r\n");
   } else if (std::strcmp(command, "STATUS") == 0) {
     print_status();
   } else if (std::strcmp(command, "STOP") == 0 || std::strcmp(command, "DISARM") == 0) {
@@ -254,26 +406,55 @@ void handle_line(char* input) {
     uint32_t low = 0, high = 0;
     char* lowText = next_token(&context);
     char* highText = next_token(&context);
-    if (armed || !parse_u32(lowText, &low) || !parse_u32(highText, &high) ||
+    char* provenance = next_token(&context);
+    char* confirmation = next_token(&context);
+    char* extra = next_token(&context);
+    const char* separator = provenance == nullptr ? nullptr : std::strchr(provenance, '@');
+    const bool provenanceValid = provenance != nullptr && separator != provenance &&
+                                separator != nullptr && separator[1] != '\0';
+    /* A LIMITS attempt starts a fresh operator calibration transaction. A
+     * malformed replacement must not leave older bounds armable. */
+    limitsValid = false;
+    limitsAttested = false;
+    if (armed || pwmActive || rampActive || auxTest != AuxTest::None ||
+        i2cScanActive || oledDrawActive || extra != nullptr ||
+        !provenanceValid || confirmation == nullptr ||
+        std::strcmp(confirmation, "CONFIRMED") != 0 ||
+        !parse_u32(lowText, &low) || !parse_u32(highText, &high) ||
         low == 0u || high >= kFrameUs || low >= high) {
-      print("NACK: LIMITS require DISARMED and 0 < min < max < 20000 us\r\n");
+      print("NACK: LIMITS <min_us> <max_us> <model>@<datasheet_ref> CONFIRMED; DISARMED, 0<min<max<20000\r\n");
       return;
     }
     pulseMinUs = low;
     pulseMaxUs = high;
     limitsValid = true;
-    print("Limits accepted in RAM only; operator must verify travel with horn removed\r\n");
+    limitsAttested = true;
+    print("Limits accepted in RAM by operator attestation; use exact servo documentation and unloaded local calibration\r\n");
   } else if (std::strcmp(command, "ARM") == 0) {
     uint32_t startUs = 0;
     char* startText = next_token(&context);
-    if (!limitsValid || !parse_u32(startText, &startUs) || !in_limits(startUs)) {
+    char* extra = next_token(&context);
+    if (armed || pwmActive || rampActive || auxTest != AuxTest::None ||
+        i2cScanActive || oledDrawActive) {
+      print("NACK: already active; STOP/DISARM and finish isolated tests before ARM\r\n");
+      return;
+    }
+    if (!limitsValid || !limitsAttested || extra != nullptr ||
+        !parse_u32(startText, &startUs) || !in_limits(startUs)) {
       print("NACK: enter LIMITS then ARM <start_us> within those limits\r\n");
       return;
     }
     /* This first pulse can move the servo immediately. The bench procedure
      * requires horn/linkage removed and servo power switched only afterward. */
-    armed = true;
+    /* A fresh local arm starts without any trajectory/reference inherited
+     * from a previous session. */
+    rampActive = false;
+    rampTargetUs = 0u;
+    pulseCurrentUs = 0u;
+    lastRampStepMs = 0u;
+    rampStartedMs = 0u;
     armedStartedMs = static_cast<uint32_t>(uptime.read_ms());
+    armed = true;
     if (!set_signal(startUs)) {
       stop_outputs("invalid start pulse");
       return;
@@ -310,6 +491,10 @@ void handle_line(char* input) {
       return;
     }
     address = static_cast<uint32_t>(parsed);
+    if (next_token(&context) != nullptr) {
+      print("NACK: OLED SSD1306 <addr7> only\r\n");
+      return;
+    }
     oled_ssd1306_test(static_cast<uint8_t>(address));
   } else if (std::strcmp(command, "DISPLAY") == 0) {
     char* sub = next_token(&context);
@@ -326,19 +511,28 @@ void handle_line(char* input) {
 }
 
 void poll_console() {
-  while (console.readable()) {
+  size_t budget = kConsoleByteBudget;
+  while (budget > 0u && console.readable()) {
     char byte = 0;
     if (console.read(&byte, 1) != 1) break;
+    --budget;
     if (byte == '\r' || byte == '\n') {
       if (lineLength != 0u) {
         line[lineLength] = '\0';
-        handle_line(line);
+        if (!i2cTransferBusy) handle_line(line);
         lineLength = 0u;
       }
     } else if (byte == 0x08 || byte == 0x7F) {
       if (lineLength != 0u) --lineLength;
     } else if (lineLength + 1u < sizeof(line)) {
       line[lineLength++] = byte;
+      /* STOP/DISARM are acted on as soon as the complete token arrives; the
+       * newline is optional so buffered trailing input cannot delay shutdown. */
+      if ((lineLength == 4u && std::memcmp(line, "STOP", 4u) == 0) ||
+          (lineLength == 6u && std::memcmp(line, "DISARM", 6u) == 0)) {
+        lineLength = 0u;
+        stop_outputs("local priority request");
+      }
     } else {
       lineLength = 0u;
       print("NACK: line too long\r\n");
@@ -373,7 +567,8 @@ void ramp_tick(uint32_t nowMs) {
 int main() {
   servoSignal.period_us(kFrameUs);
   servoSignal.write(0.0f);
-  uart1.set_blocking(true);
+  console.set_blocking(false);
+  uart1.set_blocking(false);
   oledBus.frequency(100000);
   uptime.start();
   watchdog_start();
@@ -382,7 +577,12 @@ int main() {
 
   for (;;) {
     poll_console();
-    ramp_tick(static_cast<uint32_t>(uptime.read_ms()));
+    const uint32_t nowMs = static_cast<uint32_t>(uptime.read_ms());
+    i2c_scan_tick();
+    oled_draw_tick();
+    uart_test_tick(nowMs);
+    ramp_tick(nowMs);
+    console_tx_tick();
     watchdog_kick();
     ThisThread::sleep_for(std::chrono::milliseconds(kTickMs));
   }

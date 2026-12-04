@@ -29,7 +29,7 @@ const active = (id: string, component: string, controlKey: JointControlKey) => (
   component,
   parentJointId: 'ewok_root',
   controlKey,
-  glbNodeName: null,
+  glbNodeName: id,
   pivotLocalM: null,
   axisLocal: null,
   visualLimitsRad: null,
@@ -40,13 +40,15 @@ const passive = (id: string, parentJointId: string) => ({
   component: 'M3 hinge + elastic bands',
   parentJointId,
   estimatedOnly: true as const,
-  glbNodeName: null,
+  glbNodeName: id,
   pivotLocalM: null,
   axisLocal: null,
   visualLimitsRad: null,
 });
 
-/** Declarative V2 joint contract; CAD geometry and the GLB remain external. */
+/** Joint-name contract audited against the newest supplied GLB (ear_left/right).
+ * The supplied ewok-v2.manifest.json is still absent; pivots stay at the GLB's
+ * original transforms and visual axes/limits are intentionally not asserted. */
 export const EWOK_V2_MODEL_MANIFEST: EwokV2ModelManifest = {
   schemaVersion: 1,
   modelId: 'ewok-v2',
