@@ -29,6 +29,19 @@ import './style.css';
 import { ElectricalDiagram } from './ElectricalDiagram';
 import { StudioCharts } from './StudioCharts';
 import { ModelContractCard } from './twin/ModelContractCard';
+import {
+  clampJointDeltaDeg,
+  EWOK_V2_CONTROL_ORDER,
+  EWOK_V2_MODEL_MANIFEST,
+  getJointVisualLimitsDeg,
+} from './twin/ewokV2Manifest';
+
+const kneeNeutralDeg = EWOK_V2_MODEL_MANIFEST.neutralPose.kneeDeg;
+const kneeJointIds = EWOK_V2_CONTROL_ORDER.slice(5);
+const kneeDeltaLimitsDeg = getJointVisualLimitsDeg(kneeJointIds[0]);
+const maxHipVisualDeltaDeg = Math.min(
+  ...EWOK_V2_CONTROL_ORDER.slice(0, 4).map((id) => getJointVisualLimitsDeg(id)[1]),
+);
 const EwokTwin = React.lazy(() =>
   import('./twin/EwokTwin').then((module) => ({ default: module.EwokTwin })),
 );
@@ -96,7 +109,7 @@ function App() {
     [notice, setNotice] = useState(''),
     [logs, setLogs] = useState<string[]>([]);
   const [jointTargets, setJointTargets] = useState([0, 0, 0, 0, 0, 0, 0, 0, 0]),
-    [amplitude, setAmplitude] = useState(18),
+    [amplitude, setAmplitude] = useState(Math.min(18, maxHipVisualDeltaDeg)),
     [frequency, setFrequency] = useState(0.8),
     [gait, setGait] = useState('trot'),
     [cutoff, setCutoff] = useState(3),
@@ -123,8 +136,10 @@ function App() {
     localStorage.setItem('ewok-expression', expression);
   }, [expression]);
   function setJoint(index: number, value: number) {
-    setJointTargets((previous) => previous.map((angle, i) => (i === index ? value : angle)));
-    if (index === 4) setHead(value);
+    const jointId = EWOK_V2_CONTROL_ORDER[index];
+    const deltaDeg = clampJointDeltaDeg(jointId, value);
+    setJointTargets((previous) => previous.map((angle, i) => (i === index ? deltaDeg : angle)));
+    if (index === 4) setHead(deltaDeg);
   }
   function act(name: string) {
     setLogs((previous) =>
@@ -549,8 +564,8 @@ function App() {
             <input
               id="head"
               type="range"
-              min="-45"
-              max="45"
+              min={getJointVisualLimitsDeg('head_yaw')[0]}
+              max={getJointVisualLimitsDeg('head_yaw')[1]}
               value={head}
               onChange={(e) => setJoint(4, +e.target.value)}
             />
@@ -821,45 +836,55 @@ function App() {
             'Pata trasera izquierda',
             'Pata trasera derecha',
             'Cabeza',
-          ].map((name, i) => (
-            <div className="servo-row" key={name}>
-              <div>
-                <b>{name}</b>
-                <small>SG90 · consigna simulada</small>
+          ].map((name, i) => {
+            const limits = getJointVisualLimitsDeg(EWOK_V2_CONTROL_ORDER[i]);
+            return (
+              <div className="servo-row" key={name}>
+                <div>
+                  <b>{name}</b>
+                  <small>SG90 · consigna simulada</small>
+                </div>
+                <input
+                  aria-label={name}
+                  type="range"
+                  min={limits[0]}
+                  max={limits[1]}
+                  value={jointTargets[i]}
+                  onChange={(e) => setJoint(i, +e.target.value)}
+                />
+                <output>{jointTargets[i]}°</output>
               </div>
-              <input
-                aria-label={name}
-                type="range"
-                min={i === 4 ? -45 : -30}
-                max={i === 4 ? 45 : 30}
-                value={jointTargets[i]}
-                onChange={(e) => setJoint(i, +e.target.value)}
-              />
-              <output>{jointTargets[i]}°</output>
-            </div>
-          ))}
+            );
+          })}
           {[
             'Rodilla delantera izquierda',
             'Rodilla delantera derecha',
             'Rodilla trasera izquierda',
             'Rodilla trasera derecha',
-          ].map((name, knee) => (
-            <div className="servo-row passive-joint-row" key={name}>
-              <div>
-                <b>{name}</b>
-                <small>Pasiva Â· estimación del modelo</small>
+          ].map((name, knee) => {
+            const absoluteLimits = [
+              kneeNeutralDeg + kneeDeltaLimitsDeg[0],
+              kneeNeutralDeg + kneeDeltaLimitsDeg[1],
+            ];
+            const estimatedAngleDeg = kneeNeutralDeg + jointTargets[knee + 5];
+            return (
+              <div className="servo-row passive-joint-row" key={name}>
+                <div>
+                  <b>{name}</b>
+                  <small>Pasiva Â· estimación del modelo</small>
+                </div>
+                <input
+                  aria-label={name}
+                  type="range"
+                  min={absoluteLimits[0]}
+                  max={absoluteLimits[1]}
+                  value={estimatedAngleDeg}
+                  onChange={(e) => setJoint(knee + 5, +e.target.value - kneeNeutralDeg)}
+                />
+                <output>{estimatedAngleDeg}° estimados</output>
               </div>
-              <input
-                aria-label={name}
-                type="range"
-                min="-35"
-                max="35"
-                value={jointTargets[knee + 5]}
-                onChange={(e) => setJoint(knee + 5, +e.target.value)}
-              />
-              <output>{jointTargets[knee + 5]}Â°</output>
-            </div>
-          ))}
+            );
+          })}
         </section>
         <section className="params-card">
           <div className="card-title">
@@ -875,7 +900,7 @@ function App() {
               aria-label="Amplitud de marcha"
               type="range"
               min="5"
-              max="30"
+              max={maxHipVisualDeltaDeg}
               value={amplitude}
               onChange={(e) => setAmplitude(+e.target.value)}
             />

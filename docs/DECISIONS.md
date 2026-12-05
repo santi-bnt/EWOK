@@ -44,6 +44,6 @@ El ESP32 sirve una interfaz local en su AP WPA2. El navegador carga esa interfaz
 
 El firmware de placa inicia con epoch cero y calibración inválida, por lo que ARM/SET_JOINTS/MOVE no puede habilitar actuadores. El núcleo de protocolo soporta binding a epoch persistente, pero aún falta integrar y probar un journal de flash con wear-leveling, recuperación de corte de energía y protección contra rollback, además del MAC de sesión. No habilitar operación física antes de esa integración.
 
-## D-012 — Twin usa el GLB candidato sin tocar la fuente
+## D-012 — Manifiesto V2.2 como contrato visual
 
-La interfaz copia byte por byte el candidato más reciente que contiene `ear_left`, `ear_right` y los nueve pivotes nombrados. Three.js lo carga sin `scale` adicional; la pantalla OLED se texturiza sobre un clon en memoria de `oled_window`, preservando sus posiciones. El manifiesto adjunto no está en el workspace, así que los ejes Z de patas/Y de cabeza son convenciones de visualización pendientes de aprobación. La versión V2.2 y los límites mecánicos no se consideran confirmados por este archivo.
+El frontend importa el manifiesto original `ewok-v2.manifest.json`; dimensiones, jerarquía, pivotes, ejes y límites visuales provienen de ese archivo. Three.js crea pivotes wrapper en memoria y comprueba que la pose y caja neutrales coincidan con el GLB. Las rodillas se expresan como delta desde la pose exportada de 35°. El OLED usa su normal y dimensiones activas declaradas, y las orejas permanecen solidarias con la cabeza. No se edita ni escala el GLB y el contrato solo rige simulación: no es calibración ni habilita movimiento remoto.

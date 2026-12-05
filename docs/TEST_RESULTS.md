@@ -1,5 +1,11 @@
 # Resultados verificables
 
+## Evidencia GitHub Actions del commit `92cb06a`
+
+- Run [47434251833](https://github.com/santi-bnt/EWOK/actions/runs/47434251833): **PASS**, jobs `software`, `portable-c` y `board-firmware` completados con `success`.
+- Incluyó build FRDM-KL25Z, firmware de banco, ESP32, guards del banco, núcleo TypeScript, lint/build web, Playwright y suites CMake/CTest.
+- Esta evidencia corresponde al commit `92cb06a`; no sustituye las pruebas de los cambios nuevos de integración del manifiesto.
+
 - Deployment Vercel de producción `READY`: `https://ewok-sooty.vercel.app` (deployment `6CLov34U3idLt3xekaoKfYZdQoFt`, commit `dc8ec06`). El primer deployment falló porque el root `web/` excluía `packages/control/src`; se trasladó la configuración al root. El siguiente envío encontró `.pytest_cache` inaccesible; cachés y archivos internos ahora están excluidos.
 - Verificación del GLB en producción: HTTP **200**, `model/gltf-binary`, 3,045,416 bytes y SHA-256 `b951db5a2377fc13ead34a93225d5eee03fdcd4fd944ee539979a6f16b8043fb`.
 - El CLI local de Vercel no pudo construir el artefacto en Windows por permisos de symlink; el builder remoto sí produjo deployment READY. El build web equivalente pasa localmente.
@@ -80,7 +86,7 @@ GitHub Actions run [47036417221](https://github.com/santi-bnt/EWOK/actions/runs/
 - `web`: `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`: **PASS**. Build genera el chunk del twin de 966.48 kB sin comprimir / 261.19 kB gzip; Vite conserva su aviso de chunk >500 kB.
 - Playwright Chromium: `npm.cmd run test:e2e -- --workers=1`: **PASS 14/14**, incluye GET del GLB, presencia de nueve pivotes nombrados, OLED, controles Studio, siete secciones, simulación/STOP y responsive.
 - Capturas inspeccionadas en escritorio y móvil: `artifacts/ewok-v2-{home,play,studio}-{desktop,mobile}.png`.
-- `web/public/models/ewok-v2.glb` coincide byte a byte con el candidato más reciente disponible (SHA-256 `b951db5a2377fc13ead34a93225d5eee03fdcd4fd944ee539979a6f16b8043fb`). El manifiesto de pivotes no estaba en el workspace; la versión y ejes visuales no se declaran aprobados.
+- En la revisión previa (2026-12-04), el manifiesto no estaba todavía en el workspace; esa limitación histórica quedó resuelta con la integración V2.2 documentada abajo.
 
 ### Control, protocolo y firmware
 
@@ -91,3 +97,11 @@ GitHub Actions run [47036417221](https://github.com/santi-bnt/EWOK/actions/runs/
 - PlatformIO KL25 producción y banco: ambos fallan antes de compilar código EWOK con `ModuleNotFoundError: No module named 'imp'` en el paquete heredado Mbed al usar Python 3.12. Los builds anteriores no sustituyen este resultado de esta revisión.
 - Auditoría FlashIAP: el target KL25 no habilita `DEVICE_FLASH` ni incluye el HAL FTFA `flash_api`; el linker no reserva bancos del journal. No se añadió adapter directo sin reserva ni pruebas de corte. HMAC, provisión de clave y epoch persistente siguen fuera del camino UART activo; el gate remoto sigue cerrado.
 - No se conectó FRDM-KL25Z, SG90, OLED ni ESP32; no hay validación física, calibración confirmada ni prueba de locomoción.
+
+## Manifiesto original EWOK V2.2
+
+- `web`: `npm run build` PASS; `npm run lint` PASS; Playwright Chromium 14/14 PASS tras una regresión que comprueba contrato 2.2, rodilla neutral 35°, límites hip/knee, carga de 9 nodos y vistas responsive.
+- El build conserva el aviso existente de bundle Three.js >500 kB; no impide compilar.
+- La prueba de carga valida jerarquía/pivotes y que aplicar pivotes no cambie la caja neutral del GLB (>1e−6 m produce fallback). La regresión prueba los rangos de UI; no constituye validación mecánica.
+- SHA-256 publicado del GLB: `b951db5a2377fc13ead34a93225d5eee03fdcd4fd944ee539979a6f16b8043fb`. El manifiesto es importado desde raíz.
+- Sin pruebas nuevas de firmware ni de hardware físico. El Actions run indicado arriba solo valida `92cb06a`.

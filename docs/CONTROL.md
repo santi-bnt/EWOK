@@ -44,7 +44,7 @@ Los datos se recalculan desde los controles cada render. No se simulan dinámica
 
 El renderer de `web/src/twin/EwokTwin.tsx` consume los mismos `gaitPhaseOffsets`/`gaitReferences` que las curvas Studio y conserva el GLB sin escala adicional. La fase visual avanza con `φₖ₊₁ = wrap(φₖ + 2π f Δt)` usando delta de frame acotado a 50 ms. Cuatro rodillas pasivas se presentan como estimaciones según `θ̂_knee = b_knee − κ θ_hip`; `b_knee` es la consigna manual simulada y `κ` inicia en cero y se ajusta en Studio. Sin caracterización de ligas/masa/contacto esto no es un modelo físico ni una medición.
 
-La animación visual interpreta Z local como eje de cadera/rodilla y Y local como eje de giro de cabeza según el marco observado del candidato GLB. El archivo `ewok-v2.manifest.json` no estaba disponible al integrar; esos ejes no son un contrato aprobado y no se envían al firmware. La textura OLED genera una expresión blanca 128×64 en el mesh existente, agregando UV a una copia en memoria porque el GLB no incluye atributo UV; la posición de vértices y la fuente permanecen intactas.
+El gemelo digital aplica únicamente el contrato visual del manifiesto original EWOK V2.2: ejes, pivotes y límites definidos por ese archivo; la rodilla usa delta respecto a la pose exportada de 35°. La pantalla usa el área y normal declaradas, con UV agregadas a una copia en memoria porque el GLB no contiene UV. No se altera la fuente ni se envían estas referencias al firmware.
 
 ## Núcleo C portable y runtime KL25
 

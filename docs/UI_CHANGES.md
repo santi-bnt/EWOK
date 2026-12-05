@@ -20,10 +20,12 @@
 - 2026-12-01: El avatar de Home/Play ahora representa la silueta V2 cuadrúpeda baja y alargada: cinco articulaciones activas conceptuales, rodillas pasivas esquemáticas, pies planos, OLED monocroma y cola USB-C. Lleva etiqueta de ilustración provisional; no usa CAD ni el GLB histórico.
 - 2026-12-01: La etiqueta de ilustración V2 se mantiene legible en Home móvil dentro del rótulo de EWOK; la vista conserva el estado explícito de simulación.
 - 2026-12-03: Home, Play y Studio sustituyen la ilustración provisional por el candidato GLB suministrado más reciente con orejas y nueve pivotes nombrados. Se conserva el archivo binario sin modificar y se carga sin escala adicional. Three.js/React Three Fiber sincroniza los cuatro pares de marcha con `packages/control`, anima cabeza y cuatro rodillas estimadas, permite órbita/zoom y muestra una OLED monocromática 128×64.
-- 2026-12-03: Studio agrega referencias individuales para las cuatro rodillas pasivas y un parámetro de acoplamiento estimado, inicializado en cero; el rótulo aclara que son estimaciones, no mediciones. Falta el manifiesto adjunto, así que los ejes visuales no se presentan como validados ni como calibración.
+- 2026-12-03: Home, Play y Studio integran el GLB suministrado con nueve pivotes nombrados, sin alterar el archivo ni escalarlo. La pantalla OLED recibe UV en una copia de geometría en memoria. El manifiesto original V2.2 se integró el 2026-12-04 y define ejes, pivotes y límites visuales.
 - 2026-12-03: Playwright guardó capturas de Home, Play y Studio en escritorio y móvil bajo `artifacts/ewok-v2-*-*.png`. El mesh OLED no incluía UV; se generó un atributo UV en una copia en memoria de su geometría sin alterar los vértices ni las dimensiones del GLB.
 # 2026-12-04 — refinamiento final del gemelo móvil
 
 - El área 3D de Home en móvil ahora comienza bajo las acciones y termina antes de la barra de estado; se elimina la etiqueta flotante redundante. Se confirmó en Playwright y en `artifacts/ewok-v2-home-mobile.png`.
 - Se fija Three.js en `0.182.0` compatible con React Three Fiber 8 y se usa VSM para las sombras; esto elimina avisos de APIs Three.js retiradas en el navegador.
 - La simulación sigue rotulada y el GLB se entrega sin alterar su archivo fuente ni escala.
+
+- 2026-12-04: Se conectó el gemelo al manifiesto original EWOK V2.2. Studio limita controles con sus rangos visuales; las rodillas muestran ángulo estimado absoluto a partir de neutral 35° y delta relativo. Las siete secciones y el diseño general no cambiaron.

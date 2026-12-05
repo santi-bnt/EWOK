@@ -12,23 +12,30 @@ import { Html, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { gaitPhaseOffsets, gaitReferences } from '../../../packages/control/src';
+import {
+  clampJointDeltaDeg,
+  EWOK_V2_CONTROL_ORDER,
+  EWOK_V2_MODEL_MANIFEST,
+  getJointManifest,
+  validateEwokV2JointNodes,
+} from './ewokV2Manifest';
 
-const ASSET = '/models/ewok-v2.glb';
-const JOINTS = [
-  'front_left_hip',
-  'front_right_hip',
-  'rear_left_hip',
-  'rear_right_hip',
-  'head_yaw',
-  'front_left_knee',
-  'front_right_knee',
-  'rear_left_knee',
-  'rear_right_knee',
-] as const;
-// Visual-only axis inference from the supplied candidate's Y-up frame. The
-// missing external manifest must confirm these before this contract is final.
-const LIMB_AXIS = new THREE.Vector3(0, 0, 1);
-const HEAD_AXIS = new THREE.Vector3(0, 1, 0);
+const ASSET = EWOK_V2_MODEL_MANIFEST.modelPath;
+const JOINTS = EWOK_V2_CONTROL_ORDER;
+const ROOT_BOUNDS = new THREE.Box3(
+  new THREE.Vector3(...EWOK_V2_MODEL_MANIFEST.boundsM[0]),
+  new THREE.Vector3(...EWOK_V2_MODEL_MANIFEST.boundsM[1]),
+);
+const MODEL_SIZE = ROOT_BOUNDS.getSize(new THREE.Vector3());
+const MODEL_CENTER = ROOT_BOUNDS.getCenter(new THREE.Vector3());
+const MAX_MODEL_DIMENSION = Math.max(MODEL_SIZE.x, MODEL_SIZE.y, MODEL_SIZE.z);
+const CAMERA_POSITION: [number, number, number] = [
+  MODEL_CENTER.x + MODEL_SIZE.x * 1.2,
+  MODEL_CENTER.y + MODEL_SIZE.y * 0.5,
+  MODEL_CENTER.z + MODEL_SIZE.z * 1.95,
+];
+const GROUND_Y = ROOT_BOUNDS.min.y - MAX_MODEL_DIMENSION * 0.03;
+const GROUND_SIZE = MAX_MODEL_DIMENSION * 6;
 type Props = {
   expression: string;
   jointTargetsDeg: readonly number[];
@@ -78,10 +85,10 @@ function drawOledFace(canvas: HTMLCanvasElement, expression: string) {
 
 function createOledSurface() {
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 64;
+  [canvas.width, canvas.height] = EWOK_V2_MODEL_MANIFEST.oled.resolutionPx;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = true;
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
@@ -98,17 +105,102 @@ function applyOledUv(mesh: THREE.Mesh) {
   const geometry = mesh.geometry;
   const position = geometry.getAttribute('position');
   geometry.computeBoundingBox();
-  const bounds = geometry.boundingBox;
-  if (!bounds || position.count === 0) return;
-  const width = bounds.max.z - bounds.min.z;
-  const height = bounds.max.y - bounds.min.y;
-  if (width === 0 || height === 0) return;
+  if (!geometry.boundingBox || position.count === 0) throw new Error('OLED has no geometry bounds');
+  const up = axisVector(EWOK_V2_MODEL_MANIFEST.coordinateSystem.up);
+  const normal = new THREE.Vector3(...EWOK_V2_MODEL_MANIFEST.oled.faceNormalLocal).normalize();
+  if (Math.abs(up.dot(normal)) > 1e-6) throw new Error('OLED normal is not perpendicular to up');
+  const right = up.clone().cross(normal).normalize();
+  const horizontal = new Array<number>(position.count);
+  const vertical = new Array<number>(position.count);
+  let minHorizontal = Infinity;
+  let maxHorizontal = -Infinity;
+  let minVertical = Infinity;
+  let maxVertical = -Infinity;
+  const point = new THREE.Vector3();
+  for (let index = 0; index < position.count; index += 1) {
+    point.fromBufferAttribute(position, index);
+    horizontal[index] = point.dot(right);
+    vertical[index] = point.dot(up);
+    minHorizontal = Math.min(minHorizontal, horizontal[index]);
+    maxHorizontal = Math.max(maxHorizontal, horizontal[index]);
+    minVertical = Math.min(minVertical, vertical[index]);
+    maxVertical = Math.max(maxVertical, vertical[index]);
+  }
+  const width = maxHorizontal - minHorizontal;
+  const height = maxVertical - minVertical;
+  if (width === 0 || height === 0) throw new Error('OLED active area is degenerate');
+  if (
+    Math.abs(width - EWOK_V2_MODEL_MANIFEST.oled.activeWidthM) > 1e-6 ||
+    Math.abs(height - EWOK_V2_MODEL_MANIFEST.oled.activeHeightM) > 1e-6
+  )
+    throw new Error('OLED mesh dimensions do not match the original manifest');
   const uv = new Float32Array(position.count * 2);
   for (let index = 0; index < position.count; index += 1) {
-    uv[index * 2] = (position.getZ(index) - bounds.min.z) / width;
-    uv[index * 2 + 1] = (position.getY(index) - bounds.min.y) / height;
+    uv[index * 2] = (horizontal[index] - minHorizontal) / width;
+    uv[index * 2 + 1] = (vertical[index] - minVertical) / height;
   }
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+function axisVector(value: string) {
+  const sign = value.startsWith('-') ? -1 : 1;
+  const axis = value.slice(1).toLowerCase();
+  if (axis === 'x') return new THREE.Vector3(sign, 0, 0);
+  if (axis === 'y') return new THREE.Vector3(0, sign, 0);
+  if (axis === 'z') return new THREE.Vector3(0, 0, sign);
+  throw new Error(`Unsupported EWOK coordinate axis: ${value}`);
+}
+
+function isDescendantOf(node: THREE.Object3D, ancestor: THREE.Object3D) {
+  for (let current = node.parent; current; current = current.parent) {
+    if (current === ancestor) return true;
+  }
+  return false;
+}
+
+function installManifestPivots(scene: THREE.Group) {
+  const before = new THREE.Box3().setFromObject(scene);
+  const availableNodeNames: string[] = [];
+  scene.traverse((node) => availableNodeNames.push(node.name));
+  const validation = validateEwokV2JointNodes(EWOK_V2_MODEL_MANIFEST, availableNodeNames);
+  if (!validation.valid)
+    throw new Error(`EWOK V2 GLB misses joints: ${validation.missing.join(', ')}`);
+
+  const pivotNodes = new Map<string, THREE.Object3D>();
+  for (const joint of EWOK_V2_MODEL_MANIFEST.joints) {
+    const node = scene.getObjectByName(joint.glbNodeName);
+    const parent = scene.getObjectByName(joint.parent);
+    if (!node || !parent || node.parent !== parent)
+      throw new Error(`EWOK V2 hierarchy differs from manifest at ${joint.id}`);
+
+    const pivot = new THREE.Object3D();
+    pivot.name = `${joint.id}__manifest_pivot`;
+    pivot.position.fromArray(joint.pivotLocalM);
+    const sourcePosition = node.position.clone();
+    parent.add(pivot);
+    parent.remove(node);
+    node.position.copy(sourcePosition.sub(pivot.position));
+    pivot.add(node);
+    pivotNodes.set(joint.id, pivot);
+  }
+
+  const head = scene.getObjectByName(EWOK_V2_MODEL_MANIFEST.ears.parent);
+  if (!head || EWOK_V2_MODEL_MANIFEST.ears.actuated)
+    throw new Error('The V2.2 ears must be fixed under the yawing head');
+  for (const name of EWOK_V2_MODEL_MANIFEST.ears.nodes) {
+    const ear = scene.getObjectByName(name);
+    if (!ear || !isDescendantOf(ear, head))
+      throw new Error(`The fixed ear ${name} is not attached to ${head.name}`);
+  }
+  const screen = scene.getObjectByName(EWOK_V2_MODEL_MANIFEST.oled.node);
+  if (!screen || !isDescendantOf(screen, head))
+    throw new Error('The OLED window must follow the head yaw joint');
+
+  scene.updateMatrixWorld(true);
+  const after = new THREE.Box3().setFromObject(scene);
+  if (before.min.distanceTo(after.min) > 1e-6 || before.max.distanceTo(after.max) > 1e-6)
+    throw new Error('Manifest pivots changed the exported neutral model bounds');
+  return pivotNodes;
 }
 
 function RobotModel({
@@ -122,16 +214,18 @@ function RobotModel({
   onLoaded,
 }: Required<Omit<Props, 'className'>> & { onLoaded: () => void }) {
   const gltf = useLoader(GLTFLoader, ASSET);
-  const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
-  const jointNodes = useMemo(
-    () => JOINTS.map((name) => scene.getObjectByName(name) ?? null),
-    [scene],
-  );
-  const missingJoints = JOINTS.filter((_, index) => !jointNodes[index]);
-  if (missingJoints.length > 0)
-    throw new Error(`EWOK model is missing pivots: ${missingJoints.join(', ')}`);
+  const rig = useMemo(() => {
+    const scene = gltf.scene.clone(true);
+    return { scene, pivots: installManifestPivots(scene) };
+  }, [gltf.scene]);
+  const { scene } = rig;
+  const jointNodes = useMemo(() => JOINTS.map((id) => rig.pivots.get(id) ?? null), [rig]);
   const jointsRef = useRef<(THREE.Object3D | null)[]>([]);
   const baseRotations = useRef<THREE.Quaternion[]>([]);
+  const axes = useMemo(
+    () => JOINTS.map((id) => new THREE.Vector3(...getJointManifest(id).axisLocal)),
+    [],
+  );
   const phase = useRef(0);
   const [oledSurface] = useState(createOledSurface);
   const { texture: screenTexture } = oledSurface;
@@ -196,11 +290,15 @@ function RobotModel({
     jointsRef.current.forEach((joint, index) => {
       if (!joint) return;
       const base = baseRotations.current[index];
-      const axis = index === 4 ? HEAD_AXIS : LIMB_AXIS;
+      const id = JOINTS[index];
+      const axis = axes[index];
       joint.quaternion
         .copy(base)
         .multiply(
-          new THREE.Quaternion().setFromAxisAngle(axis, THREE.MathUtils.degToRad(degrees[index])),
+          new THREE.Quaternion().setFromAxisAngle(
+            axis,
+            THREE.MathUtils.degToRad(clampJointDeltaDeg(id, degrees[index])),
+          ),
         );
     });
   });
@@ -243,6 +341,10 @@ export function EwokTwin({
       data-testid="ewok-v2-twin"
       data-joints={JOINTS.length}
       data-loaded-joints={modelLoaded ? JOINTS.length : 0}
+      data-model-version="2.2"
+      data-neutral-knee-deg={EWOK_V2_MODEL_MANIFEST.neutralPose.kneeDeg}
+      data-rotation-convention="delta-from-exported-neutral"
+      data-head-assembly-valid={modelLoaded ? 'true' : 'false'}
       data-expression={expression}
       data-walking={walking}
     >
@@ -251,7 +353,7 @@ export function EwokTwin({
           frameloop={walking ? 'always' : 'demand'}
           shadows="variance"
           dpr={[1, 1.25]}
-          camera={{ position: [0.22, 0.17, 0.29], fov: 38, near: 0.01, far: 10 }}
+          camera={{ position: CAMERA_POSITION, fov: 38, near: 0.01, far: 10 }}
         >
           <color attach="background" args={['#f2ebe3']} />
           <ambientLight intensity={1.1} />
@@ -284,15 +386,15 @@ export function EwokTwin({
               onLoaded={markLoaded}
             />
           </Suspense>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.005, 0]} receiveShadow>
-            <planeGeometry args={[1, 1]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, GROUND_Y, 0]} receiveShadow>
+            <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />
             <shadowMaterial transparent opacity={0.15} />
           </mesh>
           <OrbitControls
             makeDefault
-            target={[0, 0.07, 0]}
-            minDistance={0.16}
-            maxDistance={0.72}
+            target={MODEL_CENTER.toArray()}
+            minDistance={MAX_MODEL_DIMENSION * 0.95}
+            maxDistance={MAX_MODEL_DIMENSION * 4.3}
             minPolarAngle={0.35}
             maxPolarAngle={Math.PI / 2}
             enablePan={false}

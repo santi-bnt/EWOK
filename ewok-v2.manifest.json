@@ -1,0 +1,274 @@
+{
+  "modelPath": "/models/ewok-v2.glb",
+  "rootNode": "ewok_root",
+  "units": "m",
+  "coordinateSystem": {
+    "forward": "+X",
+    "up": "+Y",
+    "right": "+Z"
+  },
+  "status": "proportional visual concept V2.2, not fabrication or physical calibration",
+  "joints": [
+    {
+      "id": "front_left_hip",
+      "glbNodeName": "front_left_hip",
+      "parent": "ewok_root",
+      "pivotLocalM": [
+        0.05,
+        0.0,
+        -0.049
+      ],
+      "axisLocal": [
+        0,
+        0,
+        1
+      ],
+      "visualLimitsRad": [
+        -0.2617993877991494,
+        0.2617993877991494
+      ],
+      "neutralPhysicalAngleDeg": 0,
+      "estimatedOnly": false,
+      "rotationConvention": "delta from exported neutral; positive right-handed about axis"
+    },
+    {
+      "id": "front_left_knee",
+      "glbNodeName": "front_left_knee",
+      "parent": "front_left_hip",
+      "pivotLocalM": [
+        0.0,
+        -0.032,
+        -0.005600000000000001
+      ],
+      "axisLocal": [
+        0,
+        0,
+        1
+      ],
+      "visualLimitsRad": [
+        -0.3490658503988659,
+        0.5235987755982988
+      ],
+      "neutralPhysicalAngleDeg": 35,
+      "estimatedOnly": true,
+      "rotationConvention": "delta from exported neutral; positive right-handed about axis"
+    },
+    {
+      "id": "front_right_hip",
+      "glbNodeName": "front_right_hip",
+      "parent": "ewok_root",
+      "pivotLocalM": [
+        0.05,
+        0.0,
+        0.049
+      ],
+      "axisLocal": [
+        0,
+        0,
+        1
+      ],
+      "visualLimitsRad": [
+        -0.2617993877991494,
+        0.2617993877991494
+      ],
+      "neutralPhysicalAngleDeg": 0,
+      "estimatedOnly": false,
+      "rotationConvention": "delta from exported neutral; positive right-handed about axis"
+    },
+    {
+      "id": "front_right_knee",
+      "glbNodeName": "front_right_knee",
+      "parent": "front_right_hip",
+      "pivotLocalM": [
+        0.0,
+        -0.032,
+        0.005600000000000001
+      ],
+      "axisLocal": [
+        0,
+        0,
+        1
+      ],
+      "visualLimitsRad": [
+        -0.3490658503988659,
+        0.5235987755982988
+      ],
+      "neutralPhysicalAngleDeg": 35,
+      "estimatedOnly": true,
+      "rotationConvention": "delta from exported neutral; positive right-handed about axis"
+    },
+    {
+      "id": "rear_left_hip",
+      "glbNodeName": "rear_left_hip",
+      "parent": "ewok_root",
+      "pivotLocalM": [
+        -0.05,
+        0.0,
+        -0.049
+      ],
+      "axisLocal": [
+        0,
+        0,
+        1
+      ],
+      "visualLimitsRad": [
+        -0.2617993877991494,
+        0.2617993877991494
+      ],
+      "neutralPhysicalAngleDeg": 0,
+      "estimatedOnly": false,
+      "rotationConvention": "delta from exported neutral; positive right-handed about axis"
+    },
+    {
+      "id": "rear_left_knee",
+      "glbNodeName": "rear_left_knee",
+      "parent": "rear_left_hip",
+      "pivotLocalM": [
+        0.0,
+        -0.032,
+        -0.005600000000000001
+      ],
+      "axisLocal": [
+        0,
+        0,
+        1
+      ],
+      "visualLimitsRad": [
+        -0.3490658503988659,
+        0.5235987755982988
+      ],
+      "neutralPhysicalAngleDeg": 35,
+      "estimatedOnly": true,
+      "rotationConvention": "delta from exported neutral; positive right-handed about axis"
+    },
+    {
+      "id": "rear_right_hip",
+      "glbNodeName": "rear_right_hip",
+      "parent": "ewok_root",
+      "pivotLocalM": [
+        -0.05,
+        0.0,
+        0.049
+      ],
+      "axisLocal": [
+        0,
+        0,
+        1
+      ],
+      "visualLimitsRad": [
+        -0.2617993877991494,
+        0.2617993877991494
+      ],
+      "neutralPhysicalAngleDeg": 0,
+      "estimatedOnly": false,
+      "rotationConvention": "delta from exported neutral; positive right-handed about axis"
+    },
+    {
+      "id": "rear_right_knee",
+      "glbNodeName": "rear_right_knee",
+      "parent": "rear_right_hip",
+      "pivotLocalM": [
+        0.0,
+        -0.032,
+        0.005600000000000001
+      ],
+      "axisLocal": [
+        0,
+        0,
+        1
+      ],
+      "visualLimitsRad": [
+        -0.3490658503988659,
+        0.5235987755982988
+      ],
+      "neutralPhysicalAngleDeg": 35,
+      "estimatedOnly": true,
+      "rotationConvention": "delta from exported neutral; positive right-handed about axis"
+    },
+    {
+      "id": "head_yaw",
+      "glbNodeName": "head_yaw",
+      "parent": "ewok_root",
+      "pivotLocalM": [
+        0.063,
+        0.0393,
+        0.0
+      ],
+      "axisLocal": [
+        0,
+        1,
+        0
+      ],
+      "visualLimitsRad": [
+        -0.6108652381980153,
+        0.6108652381980153
+      ],
+      "neutralPhysicalAngleDeg": 0,
+      "estimatedOnly": false,
+      "rotationConvention": "delta from exported neutral; positive right-handed about axis"
+    }
+  ],
+  "neutralPose": {
+    "hipDeg": 0,
+    "kneeDeg": 35,
+    "headYawDeg": 0
+  },
+  "segmentLengthsM": [
+    0.032,
+    0.035
+  ],
+  "oled": {
+    "node": "oled_window",
+    "activeWidthM": 0.021744,
+    "activeHeightM": 0.010864,
+    "resolutionPx": [
+      128,
+      64
+    ],
+    "monochrome": true,
+    "faceNormalLocal": [
+      1,
+      0,
+      0
+    ],
+    "referenceOnly": true,
+    "expressionNodes": [
+      "eye_left",
+      "eye_right",
+      "pupil_left",
+      "pupil_right",
+      "sparkle_left",
+      "sparkle_right",
+      "mouth"
+    ]
+  },
+  "boundsM": [
+    [
+      -0.08820000290870667,
+      0.0,
+      -0.0735999993890524
+    ],
+    [
+      0.09106000038981438,
+      0.16765288268327713,
+      0.0735999993890524
+    ]
+  ],
+  "rootGroundOffsetM": 0.07066767883300781,
+  "notes": [
+    "Apply rotation relative to the exported neutral pose. Knee command uses beta minus 35 degrees. All four knees are estimated only.",
+    "Head limits are visual placeholders, not mechanical calibration.",
+    "Do not use these values to drive hardware.",
+    "Original V2.2 chassis and leg geometry kept at 1:1. Head shell, bezel, neck and USB-C are proposed geometry; actual OLED PCB, mounting and head servo not verified. No manufacturing release.",
+    "Fixed drooping ears, conceptual dimensions; no validated mount or sweep clearance. STL is a multi-body visual reference, not a print-ready assembly.",
+    "Exterior proportions revised, neck pivot moved; old mechanical geometry unchanged. Face active area remains true size. Ears fixed, mounting and clearance unvalidated."
+  ],
+  "ears": {
+    "nodes": [
+      "ear_left",
+      "ear_right"
+    ],
+    "parent": "head_yaw",
+    "actuated": false
+  }
+}

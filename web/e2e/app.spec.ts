@@ -25,13 +25,16 @@ test('Home loads the supplied nine-pivot V2 GLB and updates its OLED expression'
   const twin = page.getByTestId('ewok-v2-twin').first();
   await expect(twin).toHaveAttribute('data-joints', '9');
   await expect(twin).toHaveAttribute('data-loaded-joints', '9');
+  await expect(twin).toHaveAttribute('data-model-version', '2.2');
+  await expect(twin).toHaveAttribute('data-neutral-knee-deg', '35');
+  await expect(twin).toHaveAttribute('data-rotation-convention', 'delta-from-exported-neutral');
+  await expect(twin).toHaveAttribute('data-head-assembly-valid', 'true');
   await expect(twin.locator('canvas')).toBeVisible();
   await expect(twin).toHaveAttribute('data-expression', 'Feliz');
   const modelResponse = await page.request.get('/models/ewok-v2.glb');
   expect(modelResponse.ok()).toBeTruthy();
   expect(modelResponse.headers()['content-type']).toContain('model/gltf-binary');
   await expect(page.getByText('Modelo EWOK V2 · simulación')).toBeVisible();
-
   await page.getByRole('button', { name: 'Personality', exact: true }).click();
   await page.getByRole('button', { name: 'Triste', exact: true }).click();
   await page.getByRole('button', { name: 'Home', exact: true }).click();
@@ -106,6 +109,10 @@ test('personality controls update OLED preview expressions', async ({ page }) =>
 test('Studio controls nine model pivots and updates the analytical charts', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await expect(page.getByText('179.3 × 167.7 × 147.2 mm')).toBeVisible();
+  const hip = page.getByRole('slider', { name: 'Pata delantera izquierda' });
+  await expect(hip).toHaveAttribute('min', '-15');
+  await expect(hip).toHaveAttribute('max', '15');
   await page.getByRole('slider', { name: 'Pata delantera izquierda' }).fill('12');
   await expect(page.getByText('12°', { exact: true })).toBeVisible();
   for (const graph of [
@@ -119,7 +126,12 @@ test('Studio controls nine model pivots and updates the analytical charts', asyn
   }
   await expect(page.getByRole('heading', { name: 'Contrato de articulaciones' })).toBeVisible();
   await expect(page.getByTestId('ewok-v2-twin')).toHaveAttribute('data-loaded-joints', '9');
-  await page.getByRole('slider', { name: 'Rodilla delantera izquierda' }).fill('12');
+  const knee = page.getByRole('slider', { name: 'Rodilla delantera izquierda' });
+  await expect(knee).toHaveAttribute('min', '15');
+  await expect(knee).toHaveAttribute('max', '65');
+  await expect(knee).toHaveValue('35');
+  await knee.fill('40');
+  await expect(page.getByText('40° estimados')).toBeVisible();
   await expect(page.getByTestId('ewok-v2-twin')).toHaveAttribute('data-joints', '9');
   await expect(
     page.getByText('5 activas · 4 pasivas estimadas · 9 nodos declarados'),
@@ -130,7 +142,7 @@ test('Studio controls nine model pivots and updates the analytical charts', asyn
     .getByTestId('chart-angular-references')
     .locator('path[data-series="Pata delantera izquierda"]');
   const beforeAmplitude = await references.getAttribute('d');
-  await page.getByRole('slider', { name: 'Amplitud de marcha' }).fill('24');
+  await page.getByRole('slider', { name: 'Amplitud de marcha' }).fill('14');
   await expect(references).not.toHaveAttribute('d', beforeAmplitude ?? '');
 
   const beforeFrequency = await references.getAttribute('d');

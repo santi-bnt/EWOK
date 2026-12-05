@@ -50,3 +50,5 @@ Registrar cada error corregido con reproducción, causa, solución y regresión.
 - **Solución:** limitar los datos por transferencia a ocho bytes, revisar la consola entre bloques y descartar comandos normales durante una transferencia. STOP/DISARM siguen reconociéndose inmediatamente al completar sus tokens.
 - **Regresión:** `test_oled_i2c_transfers_are_chunked_and_poll_stop_between_chunks`; suite pytest del banco pasa 8/8.
 - **Límite:** la transacción I²C en curso no se interrumpe eléctricamente; se limita el retraso al bloque actual. La latencia en placa debe medirse antes de usar el banco con un servo energizado.
+
+| 2026-12-04 | La ausencia temporal del adjunto llevó a documentar ejes y pivotes inferidos como provisionales. | El manifiesto original aún no estaba en el workspace al iniciar esa revisión. | Al aparecer el archivo, importarlo directamente desde su ubicación canónica; quitar las hipótesis previas y derivar escala, pivotes, ejes, neutral y OLED del manifiesto. | Playwright comprueba nodos, neutro de rodilla 35°, límite visual y carga; Three.js compara las cajas antes/después de instalar los pivotes. |

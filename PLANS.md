@@ -9,10 +9,10 @@
 | 2. Cinemática y locomoción | Simulación matemática | Marchas diagonal/secuencial, asimetría, transiciones, cinemática de dos segmentos y rodilla pasiva estimada. No demuestra locomoción física. |
 | 3. Protocolo y ESP32 | Compila; movimiento bloqueado | CI PlatformIO ESP32 PASS. La ruta solo retransmite STOP/DISARM; journal y HMAC portables aún no están conectados al comando activo. |
 | 4. Firmware NXP | Producción fail-closed; banco endurecido | Los límites del banco requieren valores/documentación del SG90 local; ARM repetido, referencias antiguas y tareas seriales ilimitadas se bloquearon. `pytest` 7/7 PASS. El build de banco local no llega a compilar por Mbed `imp` ausente en Python 3.12. No hay FlashIAP KL25 habilitado ni reserva de sectores demostrada; movimiento de producción continúa bloqueado. |
-| 5. Aplicación web | Implementada y publicada | React Three Fiber carga el GLB candidato con transformaciones originales en Home, Play y Studio; tema y simulación siguen separados. Playwright Chromium 14/14 PASS; build Vite en Vercel en `https://ewok-sooty.vercel.app`. |
-| 6. Gemelo digital y Studio | Integración visual V2 en simulación | Copia web byte a byte del candidato más reciente con orejas y nueve nodos (`b951db5a…8043fb`); sin escala añadida, nueve pivotes animables, OLED y controles de órbita. Falta `ewok-v2.manifest.json`; por tanto ejes y versión V2.2 no se dan por aprobados y el gemelo no habilita hardware. No se genera ni edita CAD/STL/GLB de origen. |
+| 5. Aplicación web | Implementada y publicada | React Three Fiber carga el GLB V2.2 con transformaciones originales en Home, Play y Studio; tema y simulación siguen separados. Playwright Chromium 14/14 PASS; build Vite en Vercel en `https://ewok-sooty.vercel.app`. |
+| 6. Gemelo digital y Studio | Contrato V2.2 integrado en simulación | Manifiesto original importado desde raíz; ejes, nueve pivotes, límites visuales, rodilla neutral 35°, dimensiones y OLED se derivan de sus datos. GLB sin escala/cambios; no habilita hardware. |
 | 7. Personalidad y voz | UI simulada implementada | Expresiones OLED y comandos manuales/de voz en navegador. Driver OLED del firmware pendiente de placa/controlador comprobado. |
-| 8. Integración y auditoría | Validación local parcial; deployment READY | Web lint/build y Playwright 14/14 PASS; núcleo TypeScript 16/16; ESP32 PlatformIO PASS; banco host 8/8 PASS. CMake/CTest no están instalados/en PATH; PlatformIO KL25 falla antes del código por incompatibilidad Mbed/Python 3.12. GitHub no expuso run ni status check para `dc8ec06`. |
+| 8. Integración y auditoría | Validación local parcial; deployment READY | Web lint/build y Playwright 14/14 PASS; núcleo TypeScript 16/16; ESP32 PlatformIO PASS; banco host 8/8 PASS. GitHub Actions run `47434251833` validó `software`, `portable-c` y `board-firmware` en `92cb06a`; no es evidencia para cambios posteriores. El entorno local no tiene CMake/CTest y PlatformIO KL25 falla con Mbed/Python 3.12. |
 | 9. Preparación física | Procedimiento actualizado; hardware pendiente | `firmware/kl25-bench/README.md` documenta token de límites, orden aislado UART/I²C/OLED/PWM y STOP. No hay placa, servo ni OpenSDA probados; no existe validación física. |
 
 ## Criterios globales
@@ -26,7 +26,7 @@
 
 ## Próximos pasos
 
-1. Recuperar el manifiesto V2.2 firmado/aprobado y confirmar ejes/límites visuales antes de cerrar el contrato del twin.
+1. Mantener límites V2.2 como contrato exclusivamente visual hasta validación mecánica; no usarlos para PWM/calibración.
 2. Seleccionar una HAL FTFA compatible con KL25, reservar sectores de flash en linker y probar journal ante cortes; definir provisión de claves/MAC compatible con el modelo de amenaza.
 3. Ejecutar el build de banco con toolchain soportado (Mbed heredado requiere Python anterior a 3.12) y completar CI de placa.
 4. Revisar artefactos/secretos, commit y push normal; comprobar Actions y Vercel después de las pruebas.
@@ -36,5 +36,5 @@
 
 - OLED del firmware de banco: transacciones acotadas a ocho bytes con procesamiento prioritario de STOP/DISARM entre bloques; regresión host incorporada.
 - ESP32 compila localmente para `esp32dev`. Esto no es prueba de conectividad ni autenticación en placa.
-- GLB V2 candidato queda integrado sin reescalar ni editar el archivo fuente; el manifiesto oficial continúa pendiente y no se afirman unidades/ejes definitivos.
+- GLB V2.2 y manifiesto original integrados sin reescalar ni editar la geometría fuente; cotas y límites son solo visuales, no mecánicos.
 - Los resultados finales, publicación y limitaciones están registrados en `docs/TEST_RESULTS.md`.

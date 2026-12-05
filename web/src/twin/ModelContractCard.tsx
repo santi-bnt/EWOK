@@ -5,6 +5,8 @@ const activeCount = EWOK_V2_MODEL_MANIFEST.joints.filter((joint) => joint.role =
 const passiveCount = EWOK_V2_MODEL_MANIFEST.joints.filter(
   (joint) => joint.role === 'passive',
 ).length;
+const { x, y, z } = EWOK_V2_MODEL_MANIFEST.dimensionsM;
+const dimensionsMm = `${(x * 1000).toFixed(1)} × ${(y * 1000).toFixed(1)} × ${(z * 1000).toFixed(1)} mm`;
 
 export function ModelContractCard() {
   return (
@@ -13,7 +15,7 @@ export function ModelContractCard() {
         <Box size={17} />
       </span>
       <div>
-        <span className="eyebrow">GEMELO EWOK V2</span>
+        <span className="eyebrow">GEMELO EWOK V2.2</span>
         <h3 id="model-contract-title">Contrato de articulaciones</h3>
         <p>
           {activeCount} activas · {passiveCount} pasivas estimadas ·{' '}
@@ -22,9 +24,9 @@ export function ModelContractCard() {
       </div>
       <span className="model-contract-state">GLB cargado</span>
       <small>
-        Geometría y escala originales del archivo. Cuatro rodillas pasivas se muestran como
-        estimaciones. Falta el manifiesto adjunto para validar los ejes visuales; esta simulación no
-        habilita movimiento físico.
+        Dimensiones del manifiesto X × Y × Z: {dimensionsMm}. Ejes y límites son referencias
+        visuales; rodillas estimadas desde neutral 35°. No son cotas de fabricación ni calibración,
+        y esta simulación no habilita movimiento físico.
       </small>
     </section>
   );
