@@ -105,3 +105,10 @@ GitHub Actions run [47036417221](https://github.com/santi-bnt/EWOK/actions/runs/
 - La prueba de carga valida jerarquía/pivotes y que aplicar pivotes no cambie la caja neutral del GLB (>1e−6 m produce fallback). La regresión prueba los rangos de UI; no constituye validación mecánica.
 - SHA-256 publicado del GLB: `b951db5a2377fc13ead34a93225d5eee03fdcd4fd944ee539979a6f16b8043fb`. El manifiesto es importado desde raíz.
 - Sin pruebas nuevas de firmware ni de hardware físico. El Actions run indicado arriba solo valida `92cb06a`.
+## Publicación del manifiesto V2.2 — commit `0103b1c`
+
+- [GitHub Actions run 47465655128](https://github.com/santi-bnt/EWOK/actions/runs/47465655128): tres jobs PASS (`software`, `portable-c`, `board-firmware`). Comprende la verificación web, C portable, build KL25/bench/ESP32 y guards del firmware de banco.
+- Build web local: `npm run build`, `npm run lint`, `npm run format:check`: PASS. Playwright Chromium: 14/14 PASS.
+- Deployment Vercel [producción](https://ewok-sooty.vercel.app): READY, deployment `CdTvuwExN3bfUCkWpKxY5w2kzkL3`, asociado al commit publicado `0103b1c`.
+- Verificación HTTP en producción: página 200 con bundle actualizado; GLB 200 `model/gltf-binary`, 3,045,416 bytes, SHA-256 `b951db5a2377fc13ead34a93225d5eee03fdcd4fd944ee539979a6f16b8043fb`.
+- La verificación solo acredita software, CI y publicación. No hubo pruebas físicas ni validación de locomoción.
