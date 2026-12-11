@@ -37,3 +37,7 @@ Esto evita aceptar tramas capturadas en un arranque anterior siempre que el cont
 `firmware/security/ewok_auth.c` verifies HMAC-SHA256 over canonical versioned fields: type, device ID, persistent epoch, challenge, strict sequence, length, and payload. It complements rather than replaces frame CRC. The challenge is derived from the per-device key and newly committed epoch, avoiding a fabricated KL25 TRNG. Sequence state advances only after a valid MAC. Host tests cover RFC 4231, tampering, replay, and epoch changes.
 
 The active `firmware/protocol` frame still has no MAC and neither ESP32 nor KL25 uses this contract. Do not send remote motion until end-to-end authentication, FlashIAP epoch persistence, secret provisioning, and fail-closed reset/timeout handling are integrated. Keys stored in flash/NVS can be extracted physically without a secure element; restoring both old journal banks also lacks a protected anti-rollback anchor.
+
+## Mini V3 connectivity status
+
+`firmware/esp32-mini` is a separate single-ESP32 target, but it currently exposes no motion command interface. Status and expression endpoints do not transport joint commands; `/api/motion` remains blocked. The portable HMAC module is compiled, but no authenticated Mini motion session is integrated because that path must remain unavailable. Do not interpret local UI authentication as cryptographic command authorization. Original retains its UART protocol and documented limitations. Any future Mini API must be versioned and authenticated with anti-replay before remote movement is considered.

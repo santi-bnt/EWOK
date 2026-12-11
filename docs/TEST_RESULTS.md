@@ -112,3 +112,11 @@ GitHub Actions run [47036417221](https://github.com/santi-bnt/EWOK/actions/runs/
 - Deployment Vercel [producción](https://ewok-sooty.vercel.app): READY, deployment `CdTvuwExN3bfUCkWpKxY5w2kzkL3`, asociado al commit publicado `0103b1c`.
 - Verificación HTTP en producción: página 200 con bundle actualizado; GLB 200 `model/gltf-binary`, 3,045,416 bytes, SHA-256 `b951db5a2377fc13ead34a93225d5eee03fdcd4fd944ee539979a6f16b8043fb`.
 - La verificación solo acredita software, CI y publicación. No hubo pruebas físicas ni validación de locomoción.
+
+## EWOK Mini V3 and variant selector - 2026-12-10
+
+- `python -m unittest discover -s firmware/esp32-mini/tests -p "test_*.py"`: **PASS 4/4**; guards cover disabled outputs, no PWM/I2C/runtime-tick calls, shared modules included, and no default credentials.
+- `pio run -d firmware/esp32-mini`: **PASS**, generic PlatformIO `esp32dev`; RAM 47,080/327,680 B (14.4%), flash 787,493/1,310,720 B (60.1%). Compile only; target assigns no GPIO, initializes no output peripherals, and keeps movement locked.
+- Web Prettier, ESLint, and `tsc -b && vite build`: **PASS**. Vite reports the existing Three.js chunk at 933.07 kB uncompressed (255.29 kB gzip).
+- Playwright Chromium: **PASS 16/16**; Mini default without V2.2 GLB, variant change that clears simulated ARM and persists, navigation, simulation, and Original desktop/mobile flows. Existing screenshots show Original only; they are not presented as Mini.
+- GitHub Actions for this commit: pending push. No local KL25 build, CMake/CTest, deployment, physical test, PWM, OLED, or Mini power test is claimed.

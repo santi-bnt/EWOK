@@ -1,9 +1,11 @@
 #include "ewok_control.h"
 #include "ewok_runtime.h"
+#include "ewok_expression.h"
 
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #ifndef EWOK_CONTROL_VECTOR_PATH
 #define EWOK_CONTROL_VECTOR_PATH "firmware/control/control_vectors.csv"
@@ -129,11 +131,36 @@ static void test_runtime_gate_and_atomic_targets(void) {
         close_to(runtime.position[i], positions[i], 1e-14);
 }
 
+static size_t lit_pixels(const ewok_oled_frame_t *frame) {
+    size_t i, count = 0;
+    for (i = 0; i < EWOK_OLED_FRAME_BYTES; ++i) {
+        uint8_t value = frame->pages[i];
+        while (value != 0u) { count += value & 1u; value >>= 1u; }
+    }
+    return count;
+}
+
+static void test_shared_oled_expression_frames(void) {
+    ewok_oled_frame_t normal, happy, sad, sleepy, left, right;
+    assert(ewok_expression_render(&normal, EWOK_EXPRESSION_NORMAL, 0));
+    assert(ewok_expression_render(&happy, EWOK_EXPRESSION_HAPPY, 0));
+    assert(ewok_expression_render(&sad, EWOK_EXPRESSION_SAD, 0));
+    assert(ewok_expression_render(&sleepy, EWOK_EXPRESSION_SLEEPY, 0));
+    assert(ewok_expression_render(&left, EWOK_EXPRESSION_LOOK_LEFT, 0));
+    assert(ewok_expression_render(&right, EWOK_EXPRESSION_LOOK_RIGHT, 0));
+    assert(lit_pixels(&normal) > 0u);
+    assert(memcmp(&happy, &sad, sizeof(happy)) != 0);
+    assert(lit_pixels(&sleepy) < lit_pixels(&normal));
+    assert(memcmp(&left, &right, sizeof(left)) != 0);
+    assert(!ewok_expression_render(&normal, (ewok_expression_t)-1, 0));
+}
+
 int main(void) {
     test_typescript_parity_vectors();
     test_bounded_quintic_trajectory();
     test_validation_and_timeout_sized_steps();
     test_runtime_gate_and_atomic_targets();
+    test_shared_oled_expression_frames();
     puts("EWOK embedded control tests passed");
     return 0;
 }

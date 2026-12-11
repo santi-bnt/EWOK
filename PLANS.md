@@ -38,3 +38,16 @@
 - ESP32 compila localmente para `esp32dev`. Esto no es prueba de conectividad ni autenticación en placa.
 - GLB V2.2 y manifiesto original integrados sin reescalar ni editar la geometría fuente; cotas y límites son solo visuales, no mecánicos.
 - Los resultados finales, publicación y limitaciones están registrados en `docs/TEST_RESULTS.md`.
+
+## Continuation - Original V2.2 and Mini V3 profiles (2026-12-10)
+
+| Area | Status | Result / pending |
+|---|---|---|
+| Variant selector | Implemented | Mini V3 is the default; Original V2.2 remains selectable. Switching clears simulated arming and references; the choice persists locally. |
+| Mini model | In development | Mini GLB/manifest has not been provided. The view reports CAD pending and creates no substitute geometry or dimensions. Original continues using its original GLB and V2.2 manifest. |
+| Mini core | Compilation verified | `firmware/esp32-mini` compiles shared C control, runtime, expression, and authentication modules. Authenticated motion protocol is not integrated. |
+| Mini physical outputs | Locked | Build requires `EWOK_MINI_PHYSICAL_OUTPUTS_ENABLED=0`; no GPIO, PWM, or I2C is configured. Exact board, pinout, power budget, calibration, and bench validation are pending. |
+| Shared OLED | Rasterizer implemented | The monochrome 128x64 renderer is shared C and used by the KL25 renderer. Mini currently generates only a RAM framebuffer; it does not drive a physical display. |
+| Web/CI | Local checks complete; remote CI pending | Selector and E2E cover both profiles. GitHub Actions must pass on the commit before publication. |
+
+Acceptance: preserve Original architecture; make Mini primary and clearly in development; invent no model or pins; keep physical outputs and remote movement disabled until power, PWM, and calibration are validated on real hardware.

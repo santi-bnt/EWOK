@@ -1,8 +1,8 @@
 #pragma once
 
 #include "mbed.h"
+#include "../../control/ewok_expression.h"
 
-#include <array>
 #include <cstdint>
 
 /* Optional SSD1306 128x64 I2C renderer. The board/display controller and 7-bit
@@ -18,11 +18,8 @@ class EwokOledSsd1306 {
  private:
   bool command(uint8_t value);
   bool flush();
-  void pixel(int x, int y, bool on = true);
-  void rect(int x, int y, int width, int height, bool on = true);
-  void line(int x0, int y0, int x1, int y1, bool on = true);
   I2C& bus_;
-  std::array<uint8_t, 1024> framebuffer_{};
+  ewok_oled_frame_t framebuffer_{};
   uint8_t address_ = 0;
   bool ready_ = false;
 };

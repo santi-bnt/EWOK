@@ -29,3 +29,10 @@
 - La simulación sigue rotulada y el GLB se entrega sin alterar su archivo fuente ni escala.
 
 - 2026-12-04: Se conectó el gemelo al manifiesto original EWOK V2.2. Studio limita controles con sus rangos visuales; las rodillas muestran ángulo estimado absoluto a partir de neutral 35° y delta relativo. Las siete secciones y el diseño general no cambiaron.
+
+## 2026-12-10 - EWOK variant selector
+
+- Mini V3 is selected by default and marked in development/CAD pending; its view neither loads nor imitates geometry.
+- Original V2.2 remains selectable and retains its original GLB/manifest twin.
+- Changing variant clears simulated ARM and references; the selection persists locally.
+- Studio and Diagnostics show what each profile supports and do not invent Mini pins, calibration, or available hardware. Sand & Copper appearance and all seven app sections are retained.

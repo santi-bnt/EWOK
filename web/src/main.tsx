@@ -29,6 +29,8 @@ import './style.css';
 import { ElectricalDiagram } from './ElectricalDiagram';
 import { StudioCharts } from './StudioCharts';
 import { ModelContractCard } from './twin/ModelContractCard';
+import { VariantModelView } from './variants/VariantModelView';
+import { DEFAULT_EWOK_VARIANT, EWOK_VARIANTS, type EwokVariantId } from './variants/profiles';
 import {
   clampJointDeltaDeg,
   EWOK_V2_CONTROL_ORDER,
@@ -42,24 +44,6 @@ const kneeDeltaLimitsDeg = getJointVisualLimitsDeg(kneeJointIds[0]);
 const maxHipVisualDeltaDeg = Math.min(
   ...EWOK_V2_CONTROL_ORDER.slice(0, 4).map((id) => getJointVisualLimitsDeg(id)[1]),
 );
-const EwokTwin = React.lazy(() =>
-  import('./twin/EwokTwin').then((module) => ({ default: module.EwokTwin })),
-);
-
-function TwinSlot(props: React.ComponentProps<typeof EwokTwin>) {
-  return (
-    <React.Suspense
-      fallback={
-        <div className="twin-fallback" role="status">
-          Cargando el gemelo digital…
-        </div>
-      }
-    >
-      <EwokTwin {...props} />
-    </React.Suspense>
-  );
-}
-
 type Page = 'Home' | 'Play' | 'Personality' | 'Voice' | 'Studio' | 'Diagnostics' | 'Settings';
 type SpeechRecognitionLike = {
   lang: string;
@@ -93,6 +77,13 @@ const faces = [
   'Mirada derecha',
 ];
 function App() {
+  const [variant, setVariant] = useState<EwokVariantId>(() =>
+    localStorage.getItem('ewok-variant') === 'original-v2.2'
+      ? 'original-v2.2'
+      : DEFAULT_EWOK_VARIANT,
+  );
+  const isOriginal = variant === 'original-v2.2';
+  const activeProfile = EWOK_VARIANTS[variant];
   const [page, setPage] = useState<Page>('Home'),
     [themeMode, setThemeMode] = useState<'light' | 'dark' | 'auto'>(() => {
       const stored = localStorage.getItem('ewok-theme');
@@ -135,11 +126,23 @@ function App() {
   useEffect(() => {
     localStorage.setItem('ewok-expression', expression);
   }, [expression]);
+  useEffect(() => {
+    localStorage.setItem('ewok-variant', variant);
+  }, [variant]);
+  function selectVariant(next: EwokVariantId) {
+    setVariant(next);
+    setArmed(false);
+    setMotion('En reposo');
+    setHead(0);
+    setJointTargets([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    setNotice('Variante actualizada · simulación desarmada');
+    window.setTimeout(() => setNotice(''), 2400);
+  }
   function setJoint(index: number, value: number) {
     const jointId = EWOK_V2_CONTROL_ORDER[index];
     const deltaDeg = clampJointDeltaDeg(jointId, value);
     setJointTargets((previous) => previous.map((angle, i) => (i === index ? deltaDeg : angle)));
-    if (index === 4) setHead(deltaDeg);
+    if (index === 4 && isOriginal) setHead(deltaDeg);
   }
   function act(name: string) {
     setLogs((previous) =>
@@ -195,9 +198,21 @@ function App() {
         <small>PERSONAL ROBOT</small>
       </div>
       <div className="top-actions">
+        <label className="variant-picker">
+          <span className="sr-only">Seleccionar variante EWOK</span>
+          <select
+            aria-label="Seleccionar variante EWOK"
+            data-testid="model-variant-select"
+            value={variant}
+            onChange={(event) => selectVariant(event.target.value as EwokVariantId)}
+          >
+            <option value="mini-v3">Mini V3 · principal</option>
+            <option value="original-v2.2">Original V2.2</option>
+          </select>
+        </label>
         <span className="sim-pill">
           <span />
-          SIMULACIÓN
+          {isOriginal ? 'SIMULACIÓN · ORIGINAL V2.2' : 'SIMULACIÓN · MINI V3 EN DESARROLLO'}
         </span>
         <button
           className="icon-button theme-toggle"
@@ -265,7 +280,8 @@ function App() {
         <section className="hero-card">
           <div className="hero-copy">
             <div className="live-tag">
-              <span /> LISTO PARA JUGAR
+              <span />{' '}
+              {isOriginal ? 'LISTO PARA JUGAR · SIMULACIÓN' : 'VERSIÓN PRINCIPAL · EN DESARROLLO'}
             </div>
             <h2>
               Un pequeño paso.
@@ -289,9 +305,14 @@ function App() {
             </div>
           </div>
           <div className="mascot-stage">
-            <div className="orb orb-one" />
-            <div className="orb orb-two" />
-            <TwinSlot
+            {isOriginal && (
+              <>
+                <div className="orb orb-one" />
+                <div className="orb orb-two" />
+              </>
+            )}
+            <VariantModelView
+              variant={variant}
               expression={expression}
               jointTargetsDeg={jointTargets}
               walking={[
@@ -307,16 +328,20 @@ function App() {
               kneeCoupling={kneeCoupling}
               className="home-twin"
             />
-            <div className="name-tag">
-              <span className="tiny-spark">✦</span>
-              <div>
-                <b>EWOK</b>
-                <small>
-                  {expression} · {motion}
+            {isOriginal && (
+              <div className="name-tag">
+                <span className="tiny-spark">✦</span>
+                <div>
+                  <b>EWOK</b>
+                  <small>
+                    {expression} · {motion}
+                  </small>
+                </div>
+                <small className="home-provisional-note">
+                  Modelo EWOK Original V2.2 · simulación
                 </small>
               </div>
-              <small className="home-provisional-note">Modelo EWOK V2 · simulación</small>
-            </div>
+            )}
           </div>
           <div className="hero-bottom">
             <div className="mini-status">
@@ -425,7 +450,7 @@ function App() {
           </div>
           <div className="status-row">
             <span>
-              <Cpu size={16} /> KL25 · controlador
+              <Cpu size={16} /> {activeProfile.controller}
             </span>
             <b>
               <i /> Simulado
@@ -433,9 +458,9 @@ function App() {
           </div>
           <div className="status-row">
             <span>
-              <Network size={16} /> ESP32 · conexión
+              <Network size={16} /> {isOriginal ? 'ESP32 · puente' : 'CAD / manifiesto'}
             </span>
-            <b className="muted">Desconectado</b>
+            <b className="muted">{isOriginal ? 'Desconectado' : 'Pendiente'}</b>
           </div>
         </section>
       </div>
@@ -524,7 +549,8 @@ function App() {
           </div>
           <div className="play-mascot">
             <div className="stage-glow" />
-            <TwinSlot
+            <VariantModelView
+              variant={variant}
               expression={expression}
               jointTargetsDeg={jointTargets}
               walking={[
@@ -559,22 +585,30 @@ function App() {
             </div>
             <span className="head-emoji">◡</span>
           </div>
-          <div className="slider-line">
-            <label htmlFor="head">Giro de cabeza</label>
-            <input
-              id="head"
-              type="range"
-              min={getJointVisualLimitsDeg('head_yaw')[0]}
-              max={getJointVisualLimitsDeg('head_yaw')[1]}
-              value={head}
-              onChange={(e) => setJoint(4, +e.target.value)}
-            />
-            <b>{head}°</b>
-          </div>
-          <div className="range-captions">
-            <span>← izquierda</span>
-            <span>derecha →</span>
-          </div>
+          {isOriginal ? (
+            <>
+              <div className="slider-line">
+                <label htmlFor="head">Giro de cabeza</label>
+                <input
+                  id="head"
+                  type="range"
+                  min={getJointVisualLimitsDeg('head_yaw')[0]}
+                  max={getJointVisualLimitsDeg('head_yaw')[1]}
+                  value={head}
+                  onChange={(e) => setJoint(4, +e.target.value)}
+                />
+                <b>{head}°</b>
+              </div>
+              <div className="range-captions">
+                <span>← izquierda</span>
+                <span>derecha →</span>
+              </div>
+            </>
+          ) : (
+            <p className="variant-note">
+              El control angular se habilitará con el CAD y la calibración de Mini V3.
+            </p>
+          )}
         </section>
         <section className="arm-card">
           <div className="arm-icon">
@@ -655,8 +689,9 @@ function App() {
           <div className="expression-tip">
             <Sparkles size={16} />
             <span>
-              La expresión vive en esta vista previa. La pantalla física se controla desde la KL25
-              cuando el hardware esté conectado.
+              {isOriginal
+                ? 'La expresión vive en esta vista previa. El OLED físico de V2.2 no se declara conectado.'
+                : 'La expresión Mini está en vista previa; controlador OLED, bus y pines aún no están definidos.'}
             </span>
           </div>
         </section>
@@ -813,180 +848,204 @@ function App() {
           <span /> SIMULACIÓN
         </span>
       </div>
-      <div className="studio-grid">
-        <section className="servo-card">
-          <div className="card-title">
-            <div>
-              <span className="eyebrow">ARTICULACIONES</span>
-              <h3>Nueve pivotes</h3>
-            </div>
-            <button
-              className="text-link"
-              onClick={() => {
-                setJointTargets([0, 0, 0, 0, 0, 0, 0, 0, 0]);
-                setHead(0);
-              }}
-            >
-              Centrar <Zap size={14} />
-            </button>
-          </div>
-          {[
-            'Pata delantera izquierda',
-            'Pata delantera derecha',
-            'Pata trasera izquierda',
-            'Pata trasera derecha',
-            'Cabeza',
-          ].map((name, i) => {
-            const limits = getJointVisualLimitsDeg(EWOK_V2_CONTROL_ORDER[i]);
-            return (
-              <div className="servo-row" key={name}>
+      {isOriginal ? (
+        <>
+          <div className="studio-grid">
+            <section className="servo-card">
+              <div className="card-title">
                 <div>
-                  <b>{name}</b>
-                  <small>SG90 · consigna simulada</small>
+                  <span className="eyebrow">ARTICULACIONES</span>
+                  <h3>Nueve pivotes</h3>
                 </div>
-                <input
-                  aria-label={name}
-                  type="range"
-                  min={limits[0]}
-                  max={limits[1]}
-                  value={jointTargets[i]}
-                  onChange={(e) => setJoint(i, +e.target.value)}
-                />
-                <output>{jointTargets[i]}°</output>
+                <button
+                  className="text-link"
+                  onClick={() => {
+                    setJointTargets([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+                    setHead(0);
+                  }}
+                >
+                  Centrar <Zap size={14} />
+                </button>
               </div>
-            );
-          })}
-          {[
-            'Rodilla delantera izquierda',
-            'Rodilla delantera derecha',
-            'Rodilla trasera izquierda',
-            'Rodilla trasera derecha',
-          ].map((name, knee) => {
-            const absoluteLimits = [
-              kneeNeutralDeg + kneeDeltaLimitsDeg[0],
-              kneeNeutralDeg + kneeDeltaLimitsDeg[1],
-            ];
-            const estimatedAngleDeg = kneeNeutralDeg + jointTargets[knee + 5];
-            return (
-              <div className="servo-row passive-joint-row" key={name}>
+              {[
+                'Pata delantera izquierda',
+                'Pata delantera derecha',
+                'Pata trasera izquierda',
+                'Pata trasera derecha',
+                'Cabeza',
+              ].map((name, i) => {
+                const limits = getJointVisualLimitsDeg(EWOK_V2_CONTROL_ORDER[i]);
+                return (
+                  <div className="servo-row" key={name}>
+                    <div>
+                      <b>{name}</b>
+                      <small>SG90 · consigna simulada</small>
+                    </div>
+                    <input
+                      aria-label={name}
+                      type="range"
+                      min={limits[0]}
+                      max={limits[1]}
+                      value={jointTargets[i]}
+                      onChange={(e) => setJoint(i, +e.target.value)}
+                    />
+                    <output>{jointTargets[i]}°</output>
+                  </div>
+                );
+              })}
+              {[
+                'Rodilla delantera izquierda',
+                'Rodilla delantera derecha',
+                'Rodilla trasera izquierda',
+                'Rodilla trasera derecha',
+              ].map((name, knee) => {
+                const absoluteLimits = [
+                  kneeNeutralDeg + kneeDeltaLimitsDeg[0],
+                  kneeNeutralDeg + kneeDeltaLimitsDeg[1],
+                ];
+                const estimatedAngleDeg = kneeNeutralDeg + jointTargets[knee + 5];
+                return (
+                  <div className="servo-row passive-joint-row" key={name}>
+                    <div>
+                      <b>{name}</b>
+                      <small>Pasiva Â· estimación del modelo</small>
+                    </div>
+                    <input
+                      aria-label={name}
+                      type="range"
+                      min={absoluteLimits[0]}
+                      max={absoluteLimits[1]}
+                      value={estimatedAngleDeg}
+                      onChange={(e) => setJoint(knee + 5, +e.target.value - kneeNeutralDeg)}
+                    />
+                    <output>{estimatedAngleDeg}° estimados</output>
+                  </div>
+                );
+              })}
+            </section>
+            <section className="params-card">
+              <div className="card-title">
                 <div>
-                  <b>{name}</b>
-                  <small>Pasiva Â· estimación del modelo</small>
+                  <span className="eyebrow">MARCHA PARAMÉTRICA</span>
+                  <h3>Un paso a la vez</h3>
                 </div>
-                <input
-                  aria-label={name}
-                  type="range"
-                  min={absoluteLimits[0]}
-                  max={absoluteLimits[1]}
-                  value={estimatedAngleDeg}
-                  onChange={(e) => setJoint(knee + 5, +e.target.value - kneeNeutralDeg)}
-                />
-                <output>{estimatedAngleDeg}° estimados</output>
+                <Footprints size={18} />
               </div>
-            );
-          })}
+              <label>
+                Amplitud · {amplitude}°
+                <input
+                  aria-label="Amplitud de marcha"
+                  type="range"
+                  min="5"
+                  max={maxHipVisualDeltaDeg}
+                  value={amplitude}
+                  onChange={(e) => setAmplitude(+e.target.value)}
+                />
+              </label>
+              <label>
+                Frecuencia · {frequency.toFixed(1)} Hz
+                <input
+                  aria-label="Frecuencia de marcha"
+                  type="range"
+                  min="0.2"
+                  max="2"
+                  step="0.1"
+                  value={frequency}
+                  onChange={(e) => setFrequency(+e.target.value)}
+                />
+              </label>
+              <label>
+                Desfase entre patas
+                <select
+                  aria-label="Patrón de marcha"
+                  value={gait}
+                  onChange={(e) => setGait(e.target.value)}
+                >
+                  <option value="trot">Trote diagonal</option>
+                  <option value="walk">Caminata secuencial</option>
+                </select>
+              </label>
+              <label>
+                Acoplamiento estimado de rodilla · {kneeCoupling.toFixed(1)}×
+                <input
+                  aria-label="Acoplamiento estimado de rodilla pasiva"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.1"
+                  value={kneeCoupling}
+                  onChange={(e) => setKneeCoupling(+e.target.value)}
+                />
+              </label>
+              <label>
+                Filtro IIR · {cutoff.toFixed(1)} Hz
+                <input
+                  aria-label="Frecuencia de corte del filtro IIR"
+                  type="range"
+                  min="0.2"
+                  max="12"
+                  step="0.2"
+                  value={cutoff}
+                  onChange={(e) => setCutoff(+e.target.value)}
+                />
+              </label>
+              <div className="studio-twin-wrap">
+                <VariantModelView
+                  variant={variant}
+                  expression={expression}
+                  jointTargetsDeg={jointTargets}
+                  walking={armed && motion !== 'En reposo' && motion !== 'Detenido'}
+                  amplitudeDeg={amplitude}
+                  frequencyHz={frequency}
+                  gait={gait === 'trot' ? 'trot' : 'walk'}
+                  kneeCoupling={kneeCoupling}
+                  className="studio-twin"
+                />
+              </div>
+              <div className="wave">
+                <div />
+              </div>
+              <small>
+                {gait === 'trot' ? 'Desfase diagonal' : 'Desfase secuencial'} · idealizada, sin
+                garantía de locomoción
+              </small>
+            </section>
+          </div>
+          <StudioCharts
+            amplitude={amplitude}
+            frequency={frequency}
+            gait={gait === 'trot' ? 'trot' : 'walk'}
+            cutoff={cutoff}
+            centers={{
+              frontLeft: jointTargets[0],
+              frontRight: jointTargets[1],
+              rearLeft: jointTargets[2],
+              rearRight: jointTargets[3],
+              head: jointTargets[4],
+            }}
+          />
+          <ModelContractCard />
+        </>
+      ) : (
+        <section className="mini-studio-card" data-testid="mini-studio-pending">
+          <span className="model-contract-icon">
+            <Waves size={18} />
+          </span>
+          <div>
+            <span className="eyebrow">EWOK MINI · V3</span>
+            <h3>Studio estará disponible con el CAD</h3>
+            <p>
+              El firmware compila el núcleo C compartido: filtros IIR, runtime quintico,
+              trayectorias con límites y generador de expresiones OLED.
+            </p>
+            <small>
+              Este panel no fija ángulos, geometría ni calibración. El runtime falla cerrado y las
+              salidas físicas siguen bloqueadas.
+            </small>
+          </div>
+          <span className="model-contract-state">En desarrollo</span>
         </section>
-        <section className="params-card">
-          <div className="card-title">
-            <div>
-              <span className="eyebrow">MARCHA PARAMÉTRICA</span>
-              <h3>Un paso a la vez</h3>
-            </div>
-            <Footprints size={18} />
-          </div>
-          <label>
-            Amplitud · {amplitude}°
-            <input
-              aria-label="Amplitud de marcha"
-              type="range"
-              min="5"
-              max={maxHipVisualDeltaDeg}
-              value={amplitude}
-              onChange={(e) => setAmplitude(+e.target.value)}
-            />
-          </label>
-          <label>
-            Frecuencia · {frequency.toFixed(1)} Hz
-            <input
-              aria-label="Frecuencia de marcha"
-              type="range"
-              min="0.2"
-              max="2"
-              step="0.1"
-              value={frequency}
-              onChange={(e) => setFrequency(+e.target.value)}
-            />
-          </label>
-          <label>
-            Desfase entre patas
-            <select
-              aria-label="Patrón de marcha"
-              value={gait}
-              onChange={(e) => setGait(e.target.value)}
-            >
-              <option value="trot">Trote diagonal</option>
-              <option value="walk">Caminata secuencial</option>
-            </select>
-          </label>
-          <label>
-            Acoplamiento estimado de rodilla · {kneeCoupling.toFixed(1)}×
-            <input
-              aria-label="Acoplamiento estimado de rodilla pasiva"
-              type="range"
-              min="0"
-              max="1"
-              step="0.1"
-              value={kneeCoupling}
-              onChange={(e) => setKneeCoupling(+e.target.value)}
-            />
-          </label>
-          <label>
-            Filtro IIR · {cutoff.toFixed(1)} Hz
-            <input
-              aria-label="Frecuencia de corte del filtro IIR"
-              type="range"
-              min="0.2"
-              max="12"
-              step="0.2"
-              value={cutoff}
-              onChange={(e) => setCutoff(+e.target.value)}
-            />
-          </label>
-          <div className="studio-twin-wrap">
-            <TwinSlot
-              expression={expression}
-              jointTargetsDeg={jointTargets}
-              walking={armed && motion !== 'En reposo' && motion !== 'Detenido'}
-              amplitudeDeg={amplitude}
-              frequencyHz={frequency}
-              gait={gait === 'trot' ? 'trot' : 'walk'}
-              kneeCoupling={kneeCoupling}
-              className="studio-twin"
-            />
-          </div>
-          <div className="wave">
-            <div />
-          </div>
-          <small>
-            {gait === 'trot' ? 'Desfase diagonal' : 'Desfase secuencial'} · idealizada, sin garantía
-            de locomoción
-          </small>
-        </section>
-      </div>
-      <StudioCharts
-        amplitude={amplitude}
-        frequency={frequency}
-        gait={gait === 'trot' ? 'trot' : 'walk'}
-        cutoff={cutoff}
-        centers={{
-          frontLeft: jointTargets[0],
-          frontRight: jointTargets[1],
-          rearLeft: jointTargets[2],
-          rearRight: jointTargets[3],
-          head: jointTargets[4],
-        }}
-      />
-      <ModelContractCard />
+      )}
     </>
   );
   const diagnostics = (
@@ -1039,38 +1098,71 @@ function App() {
         </button>
       </div>
       <div className="diag-grid">
-        {[
-          ['KL25 · controlador', 'No conectado', 'cpu'],
-          ['ESP32 · puente Wi-Fi', simLinkDown ? 'Pérdida simulada' : 'No conectado', 'wifi'],
-          ['UART · enlace serial', simLinkDown ? 'Desconectado simulado' : 'Sin enlace', 'radio'],
-          ['Latencia', '— ms', 'gauge'],
-          ['Acciones simuladas', String(logs.length), 'send'],
-          ['Errores CRC', String(simCrcErrors), 'check'],
-          ['Reconexiones', String(simReconnects), 'radio'],
-        ].map(([title, val, icon]) => (
-          <div className="diag-tile" key={title}>
-            <span className="diag-icon">
-              {icon === 'cpu' ? (
-                <Cpu />
-              ) : icon === 'wifi' ? (
-                <Wifi />
-              ) : icon === 'radio' ? (
-                <Radio />
-              ) : icon === 'gauge' ? (
-                <Gauge />
-              ) : icon === 'send' ? (
-                <MoveUpRight />
-              ) : (
-                <Check />
-              )}
-            </span>
-            <small>{title}</small>
-            <b>{val}</b>
-            <span className="not-measured">No medido · simulación</span>
-          </div>
-        ))}
+        {(isOriginal
+          ? [
+              ['FRDM-KL25Z · controlador', 'No conectado', 'cpu'],
+              ['ESP32 · puente Wi-Fi', simLinkDown ? 'Pérdida simulada' : 'No conectado', 'wifi'],
+              [
+                'UART · enlace serial',
+                simLinkDown ? 'Desconectado simulado' : 'Sin enlace',
+                'radio',
+              ],
+            ]
+          : [
+              ['ESP32 · controlador único', 'Simulado · no conectado', 'cpu'],
+              ['PWM · cinco SG90', 'Bloqueado · sin pines', 'radio'],
+              ['I²C · OLED', 'Pendiente · sin controlador', 'wifi'],
+            ]
+        )
+          .concat([
+            ['Latencia', '— ms', 'gauge'],
+            ['Acciones simuladas', String(logs.length), 'send'],
+            ['Errores CRC', String(simCrcErrors), 'check'],
+            ['Reconexiones', String(simReconnects), 'radio'],
+          ])
+          .map(([title, val, icon]) => (
+            <div className="diag-tile" key={title}>
+              <span className="diag-icon">
+                {icon === 'cpu' ? (
+                  <Cpu />
+                ) : icon === 'wifi' ? (
+                  <Wifi />
+                ) : icon === 'radio' ? (
+                  <Radio />
+                ) : icon === 'gauge' ? (
+                  <Gauge />
+                ) : icon === 'send' ? (
+                  <MoveUpRight />
+                ) : (
+                  <Check />
+                )}
+              </span>
+              <small>{title}</small>
+              <b>{val}</b>
+              <span className="not-measured">No medido · simulación</span>
+            </div>
+          ))}
       </div>
-      <ElectricalDiagram />
+      {isOriginal ? (
+        <ElectricalDiagram />
+      ) : (
+        <section className="mini-studio-card" data-testid="mini-electrical-pending">
+          <span className="model-contract-icon">
+            <Zap size={18} />
+          </span>
+          <div>
+            <span className="eyebrow">ALIMENTACIÓN Y CONEXIONES · MINI V3</span>
+            <h3>Diagrama pendiente de la placa y el CAD</h3>
+            <p>
+              No se asignan GPIO, controlador/dirección OLED, corriente pico ni presupuesto de
+              alimentación sin los componentes exactos y sus hojas de datos.
+            </p>
+            <small>
+              USB-C es la entrada prevista; no valida por sí sola la alimentación de cinco SG90.
+            </small>
+          </div>
+        </section>
+      )}
       <section className="log-card">
         <div className="card-title">
           <div>
@@ -1105,6 +1197,25 @@ function App() {
     <>
       {pageHeading('A TU GUSTO', 'Settings', 'Un espacio cómodo para ti y seguro para EWOK.')}
       <div className="settings-list">
+        <section className="settings-card variant-settings-card">
+          <div className="settings-title">
+            <span className="settings-icon">
+              <Bot size={18} />
+            </span>
+            <div>
+              <b>
+                {activeProfile.name} {activeProfile.version}
+              </b>
+              <small>
+                {activeProfile.role === 'principal' ? 'Variante principal' : 'Variante adicional'} ·{' '}
+                {activeProfile.lifecycle === 'in-development'
+                  ? 'en desarrollo'
+                  : 'disponible en simulación'}
+              </small>
+            </div>
+          </div>
+          <span className="manual-pill">{activeProfile.controller}</span>
+        </section>
         <section className="settings-card">
           <div className="settings-title">
             <span className="settings-icon">

@@ -17,3 +17,10 @@
 STOP/DISARM, cancelar la trayectoria, deshabilitar PWM y cortar alimentación física son acciones diferentes. Duty PWM cero no corta la alimentación del actuador. Ninguna placa fue flasheada ni probada físicamente. No se afirman como validados el presupuesto de corriente, OLED/controlador/dirección, extremos de calibración, topes mecánicos o locomoción. La UI HTTP local no cifra el tráfico y CRC/epoch no sustituyen un MAC criptográfico.
 
 Procedimientos: [`kl25/README.md`](kl25/README.md), [`esp32/README.md`](esp32/README.md), [`../docs/PROTOCOL.md`](../docs/PROTOCOL.md), [`../docs/HARDWARE.md`](../docs/HARDWARE.md).
+
+## Firmware profiles
+
+- **Original V2.2:** `kl25/` owns movement and `esp32/` is the Wi-Fi/UART bridge. Existing limits and fail-closed state remain documented in their READMEs.
+- **Mini V3 (main, in development):** `esp32-mini/` is an independent single-ESP32 target. It directly includes the shared C modules for control, runtime, authentication, and OLED rasterization. The profile compiles, but `EWOK_MINI_PHYSICAL_OUTPUTS_ENABLED=0` is mandatory: it generates no PWM, does not initialize I2C, offers no movement, and blocks its motion endpoint.
+
+Mini uses `esp32dev` only as a generic compile target. This does not select a specific board or assign GPIO. Key provisioning, authenticated command transport, calibrated configuration, physical OLED driver, PWM mapping, and power validation are pending. Do not use this build to energize actuators.

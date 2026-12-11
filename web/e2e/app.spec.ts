@@ -1,5 +1,56 @@
 import { expect, test } from '@playwright/test';
 
+async function selectOriginal(page: import('@playwright/test').Page) {
+  await page
+    .getByRole('combobox', { name: 'Seleccionar variante EWOK' })
+    .selectOption('original-v2.2');
+}
+
+test('Mini V3 is the default and never loads the Original V2.2 CAD', async ({ page }) => {
+  const modelRequests: string[] = [];
+  page.on('request', (request) => modelRequests.push(request.url()));
+  await page.goto('/');
+  await expect(page.getByRole('combobox', { name: 'Seleccionar variante EWOK' })).toHaveValue(
+    'mini-v3',
+  );
+  await expect(page.getByText('MINI V3 EN DESARROLLO', { exact: false }).first()).toBeVisible();
+  await expect(page.getByTestId('mini-model-pending')).toContainText(
+    'CAD y su manifiesto originales',
+  );
+  await expect(page.getByTestId('mini-model-pending')).toContainText(
+    'Sin geometría, dimensiones ni límites',
+  );
+  await expect(page.getByTestId('ewok-v2-twin')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await expect(page.getByTestId('mini-studio-pending')).toContainText(
+    'El firmware compila el núcleo C compartido',
+  );
+  await expect(page.getByRole('slider', { name: 'Pata delantera izquierda' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
+  await expect(page.getByTestId('mini-electrical-pending')).toContainText('No se asignan GPIO');
+  expect(modelRequests.some((url) => url.endsWith('/models/ewok-v2.glb'))).toBe(false);
+});
+
+test('variant selection persists and changing variants clears simulated ARM', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('switch', { name: 'Cambiar armado simulado' }).click();
+  await page
+    .getByRole('combobox', { name: 'Seleccionar variante EWOK' })
+    .selectOption('original-v2.2');
+  await expect(page.getByRole('switch', { name: 'Cambiar armado simulado' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await expect(page.getByRole('combobox', { name: 'Seleccionar variante EWOK' })).toHaveValue(
+    'original-v2.2',
+  );
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Seleccionar variante EWOK' })).toHaveValue(
+    'original-v2.2',
+  );
+});
+
 test('all seven sections navigate and stay in simulation mode', async ({ page }) => {
   await page.goto('/');
   for (const section of [
@@ -22,6 +73,7 @@ test('Home loads the supplied nine-pivot V2 GLB and updates its OLED expression'
   page,
 }) => {
   await page.goto('/');
+  await selectOriginal(page);
   const twin = page.getByTestId('ewok-v2-twin').first();
   await expect(twin).toHaveAttribute('data-joints', '9');
   await expect(twin).toHaveAttribute('data-loaded-joints', '9');
@@ -34,7 +86,7 @@ test('Home loads the supplied nine-pivot V2 GLB and updates its OLED expression'
   const modelResponse = await page.request.get('/models/ewok-v2.glb');
   expect(modelResponse.ok()).toBeTruthy();
   expect(modelResponse.headers()['content-type']).toContain('model/gltf-binary');
-  await expect(page.getByText('Modelo EWOK V2 · simulación')).toBeVisible();
+  await expect(page.getByText('Modelo EWOK Original V2.2 · simulación')).toBeVisible();
   await page.getByRole('button', { name: 'Personality', exact: true }).click();
   await page.getByRole('button', { name: 'Triste', exact: true }).click();
   await page.getByRole('button', { name: 'Home', exact: true }).click();
@@ -46,6 +98,7 @@ test('Home loads the supplied nine-pivot V2 GLB and updates its OLED expression'
 
 test('STOP clears simulated arming and reports the stop', async ({ page }) => {
   await page.goto('/');
+  await selectOriginal(page);
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByRole('switch', { name: 'Cambiar armado simulado' }).click();
   await page.getByRole('button', { name: 'STOP' }).click();
@@ -58,6 +111,7 @@ test('STOP clears simulated arming and reports the stop', async ({ page }) => {
 
 test('simulated motion requires ARM, while STOP remains available', async ({ page }) => {
   await page.goto('/');
+  await selectOriginal(page);
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByRole('button', { name: 'Avanzar' }).click();
   await expect(page.getByRole('status')).toContainText('Arma EWOK en Play');
@@ -75,6 +129,7 @@ test('simulated motion requires ARM, while STOP remains available', async ({ pag
 
 test('voice gaze commands move the simulated head and require arming', async ({ page }) => {
   await page.goto('/');
+  await selectOriginal(page);
   await page.getByRole('button', { name: 'Voice', exact: true }).click();
   await page.getByRole('button', { name: '“EWOK, mira a la izquierda”' }).click();
   await expect(page.getByRole('status')).toContainText('Arma EWOK en Play');
@@ -108,6 +163,7 @@ test('personality controls update OLED preview expressions', async ({ page }) =>
 
 test('Studio controls nine model pivots and updates the analytical charts', async ({ page }) => {
   await page.goto('/');
+  await selectOriginal(page);
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await expect(page.getByText('179.3 × 167.7 × 147.2 mm')).toBeVisible();
   const hip = page.getByRole('slider', { name: 'Pata delantera izquierda' });
@@ -169,6 +225,7 @@ test('Studio controls nine model pivots and updates the analytical charts', asyn
 test('Studio analytical charts fit a mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await selectOriginal(page);
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await expect(page.getByTestId('chart-joint-acceleration')).toBeVisible();
   const widths = await page.evaluate(() => ({
@@ -181,23 +238,28 @@ test('Studio analytical charts fit a mobile viewport', async ({ page }) => {
 test('3D twin stays inside a mobile Home viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await selectOriginal(page);
   const twin = page.getByTestId('ewok-v2-twin').first();
   const box = await twin.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
   await expect(twin).toHaveAttribute('data-loaded-joints', '9');
-  await expect(page.getByText('SIMULACIÓN').first()).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Seleccionar variante EWOK' })).toHaveValue(
+    'original-v2.2',
+  );
 });
 
 test('captures Home, Play and Studio model views on desktop and mobile', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
+  await selectOriginal(page);
   await expect(page.getByTestId('ewok-v2-twin').first()).toHaveAttribute('data-loaded-joints', '9');
   await page.screenshot({ path: '../artifacts/ewok-v2-home-desktop.png', fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await selectOriginal(page);
   await expect(page.getByTestId('ewok-v2-twin').first()).toHaveAttribute('data-loaded-joints', '9');
   await page.screenshot({ path: '../artifacts/ewok-v2-home-mobile.png', fullPage: true });
 
@@ -236,6 +298,7 @@ test('automatic theme follows system preference and saves the selection', async 
 
 test('diagnostics can inject simulated link loss and CRC errors', async ({ page }) => {
   await page.goto('/');
+  await selectOriginal(page);
   await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
   await page.getByRole('button', { name: 'Simular pérdida de conexión' }).click();
   await expect(page.getByText('Pérdida simulada', { exact: true })).toBeVisible();
@@ -249,6 +312,7 @@ test('electrical map switches connection layers and calculates an entered curren
   page,
 }) => {
   await page.goto('/');
+  await selectOriginal(page);
   await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mapa eléctrico' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Señales' })).toHaveAttribute('aria-selected', 'true');
@@ -272,6 +336,7 @@ test('electrical map switches connection layers and calculates an entered curren
 test('mobile layout has no horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await selectOriginal(page);
   await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mapa eléctrico' })).toBeVisible();
   const widths = await page.evaluate(() => ({

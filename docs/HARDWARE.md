@@ -49,3 +49,9 @@ La UI calcula `I_estimado = (5 × I_pico_SG90 + I_pico_lógica) × (1 + margen/1
 The independent one-servo target and exact wiring instructions are in `firmware/kl25-bench/README.md`. Order: flash the board without a servo; verify VCOM/STOP; UART1 loopback; I2C1 scan; OLED only after identifying module/controller/address; then one unloaded SG90 with horn removed, current-limited external supply, and pulse limits derived from the actual datasheet and supervised observation. Limits exist only in RAM and are not EWOK calibration. STOP disables PWM; also cut external servo power before handling. Do not connect five servos or test locomotion with this bench target.
 
 The local bench firmware accepts `LIMITS <min_us> <max_us> <model>@<datasheet_ref> CONFIRMED`; this syntax does not validate the referenced document or prove calibration. The operator must use the exact SG90 variant's documented pulse range and establish a narrower unloaded travel locally. No default angles or pulse endpoints are supplied. Repeated ARM is rejected and all UART/I²C/OLED tests require the servo output off.
+
+## EWOK Mini V3 (main profile in development)
+
+Product requirements: one ESP32, four leg SG90s and one head SG90, four passive knees, white monochrome 0.96 inch 128x64 OLED, and USB-C power. Mini CAD has not been received. No manifest, dimensions, pivots, exact ESP32 board, GPIO, I2C/UART pins, OLED controller/address, or PWM/calibration endpoints have been assigned.
+
+The five servos must not be powered from GPIO or the board regulator. USB-C, cable, connector, protections, regulators, logic current, and SG90 startup/stall current must be sized from exact component datasheets and measured on the assembly. Do not assume a supply labeled 5 V / 3 A supports simultaneous peaks. Power and common-ground topology need review before connection. Current Mini firmware compiles for generic `esp32dev` with outputs locked; that is not a pinout or electrical approval.

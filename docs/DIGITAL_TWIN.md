@@ -23,3 +23,7 @@ La pantalla lógica es monocromática de 128×64. Su normal local del manifiesto
 ## Límites de uso
 
 Los límites del manifiesto son visuales, no límites mecánicos ni calibración. El propio manifiesto identifica este modelo como referencia proporcional y advierte que no es geometría de fabricación; la cabeza y su montaje no están validados físicamente. La simulación no mide ángulos, contacto, tensión de ligas, carga ni locomoción. Las rodillas son estimadas. No habilita movimiento remoto.
+
+## EWOK Mini V3 profile
+
+The app includes an integration state identifying Mini as the main variant in development and explicitly says CAD is pending. It does not load V2.2 GLB, use EWOK_V1, or create replacement geometry. No Mini manifest will be added until CAD provides authoritative pivots and dimensions. Future joint visualization must use that contract; passive knees remain labeled estimated, never measured. Original V2.2 twin remains under its own profile.

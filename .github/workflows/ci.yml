@@ -76,5 +76,9 @@ jobs:
         run: pio run -d firmware/kl25-bench
       - name: Build ESP32
         run: pio run -d firmware/esp32
+      - name: Build EWOK Mini V3 ESP32-only profile
+        run: pio run -d firmware/esp32-mini
+      - name: Check EWOK Mini fail-closed guards
+        run: python -m unittest discover -s firmware/esp32-mini/tests -p "test_*.py"
       - name: Check bench fail-closed guards
         run: python -m pip install pytest && python -m pytest firmware/kl25-bench/tests -q

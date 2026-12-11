@@ -47,3 +47,11 @@ El firmware de placa inicia con epoch cero y calibración inválida, por lo que 
 ## D-012 — Manifiesto V2.2 como contrato visual
 
 El frontend importa el manifiesto original `ewok-v2.manifest.json`; dimensiones, jerarquía, pivotes, ejes y límites visuales provienen de ese archivo. Three.js crea pivotes wrapper en memoria y comprueba que la pose y caja neutrales coincidan con el GLB. Las rodillas se expresan como delta desde la pose exportada de 35°. El OLED usa su normal y dimensiones activas declaradas, y las orejas permanecen solidarias con la cabeza. No se edita ni escala el GLB y el contrato solo rige simulación: no es calibración ni habilita movimiento remoto.
+
+## D-013 - Two official profiles, Mini is primary
+
+The app starts with EWOK Mini V3 and keeps EWOK Original V2.2 selectable. Each profile has its own firmware path and model contract. Mini does not reuse the V2.2 GLB/manifest; if its CAD is unavailable, the view says it is in development. Switching profiles clears simulated arming and references so state cannot carry across architectures.
+
+## D-014 - Single ESP32 Mini with outputs locked
+
+`firmware/esp32-mini` is an independent target that directly compiles the portable C control/runtime, authentication, and OLED expression modules. The generic `esp32dev` build neither selects GPIO nor verifies a board. Outputs remain disabled until a specific module, validated power design, PWM, and calibration are physically verified. Mini does not replace or modify Original KL25+ESP32.
