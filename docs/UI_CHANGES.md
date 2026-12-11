@@ -36,5 +36,7 @@
 - Original V2.2 remains selectable and retains its original GLB/manifest twin.
 - Changing variant clears simulated ARM and references; the selection persists locally.
 - Studio and Diagnostics show what each profile supports and do not invent Mini pins, calibration, or available hardware. Sand & Copper appearance and all seven app sections are retained.
-- The selector label is visually hidden with an accessible text-only class so it remains available to assistive technology without colliding with header controls. Desktop/mobile production verification is recorded after deployment.
+- The selector label is visually hidden but remains accessible, so it does not collide with header controls.
+- Mini Home mobile places its CAD-pending card in normal flow; the card no longer overlaps the status row. Original keeps its prior twin layout.
+- Production checked at 1440x1000 and 390x844; screenshots are `artifacts/ewok-mini-home-production.png` and `artifacts/ewok-mini-home-mobile-production.png`. Original V2.2 selection was also checked on the deployed app.
 - Mini Home en m?vil coloca el estado de CAD en flujo normal; la tarjeta ya no se superpone con la fila de estado. El gemelo Original conserva su layout.
