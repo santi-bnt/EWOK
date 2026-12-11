@@ -140,6 +140,11 @@ static size_t lit_pixels(const ewok_oled_frame_t *frame) {
     return count;
 }
 
+static bool pixel_is_lit(const ewok_oled_frame_t *frame, unsigned x, unsigned y) {
+    const size_t index = x + (y / 8u) * EWOK_OLED_WIDTH;
+    return (frame->pages[index] & (uint8_t)(1u << (y & 7u))) != 0u;
+}
+
 static void test_shared_oled_expression_frames(void) {
     ewok_oled_frame_t normal, happy, sad, sleepy, left, right;
     assert(ewok_expression_render(&normal, EWOK_EXPRESSION_NORMAL, 0));
@@ -150,6 +155,10 @@ static void test_shared_oled_expression_frames(void) {
     assert(ewok_expression_render(&right, EWOK_EXPRESSION_LOOK_RIGHT, 0));
     assert(lit_pixels(&normal) > 0u);
     assert(memcmp(&happy, &sad, sizeof(happy)) != 0);
+    assert(pixel_is_lit(&happy, 64u, 52u));
+    assert(pixel_is_lit(&happy, 78u, 45u));
+    assert(pixel_is_lit(&sad, 64u, 45u));
+    assert(pixel_is_lit(&sad, 78u, 52u));
     assert(lit_pixels(&sleepy) < lit_pixels(&normal));
     assert(memcmp(&left, &right, sizeof(left)) != 0);
     assert(!ewok_expression_render(&normal, (ewok_expression_t)-1, 0));

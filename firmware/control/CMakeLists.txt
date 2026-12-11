@@ -13,3 +13,4 @@ target_compile_definitions(test_control PRIVATE
   EWOK_CONTROL_VECTOR_PATH="${CMAKE_CURRENT_SOURCE_DIR}/control_vectors.csv")
 enable_testing()
 add_test(NAME control_primitives_and_ts_vectors COMMAND test_control)
+set_tests_properties(control_primitives_and_ts_vectors PROPERTIES TIMEOUT 10)

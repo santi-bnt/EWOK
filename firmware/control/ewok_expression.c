@@ -24,10 +24,11 @@ static void line(ewok_oled_frame_t *frame, int x0, int y0, int x1, int y1) {
     const int sy = y0 < y1 ? 1 : -1;
     int error = dx + dy;
     for (;;) {
+        const int twice = 2 * error;
         pixel(frame, x0, y0);
         if (x0 == x1 && y0 == y1) break;
-        if (2 * error >= dy) { error += dy; x0 += sx; }
-        if (2 * error <= dx) { error += dx; y0 += sy; }
+        if (twice >= dy) { error += dy; x0 += sx; }
+        if (twice <= dx) { error += dx; y0 += sy; }
     }
 }
 
