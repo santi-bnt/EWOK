@@ -2406,6 +2406,18 @@ button:disabled {
     height: 35%;
     transform: none;
   }
+  .mascot-stage-mini {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: 100%;
+    height: auto;
+    margin: 18px 0;
+  }
+  .mascot-stage-mini .mini-model-pending {
+    height: auto;
+    min-height: 0;
+  }
   .home-twin {
     min-height: 0;
   }

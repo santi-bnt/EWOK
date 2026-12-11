@@ -316,7 +316,7 @@ function App() {
               </button>
             </div>
           </div>
-          <div className="mascot-stage">
+          <div className={isOriginal ? 'mascot-stage' : 'mascot-stage mascot-stage-mini'}>
             {isOriginal && (
               <>
                 <div className="orb orb-one" />

@@ -21,6 +21,14 @@ test('Mini V3 is the default and never loads the Original V2.2 CAD', async ({ pa
     'Sin geometría, dimensiones ni límites',
   );
   await expect(page.getByTestId('ewok-v2-twin')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const modelBottom = await page
+    .getByTestId('mini-model-pending')
+    .evaluate((element) => element.getBoundingClientRect().bottom);
+  const statusTop = await page
+    .locator('.hero-bottom')
+    .evaluate((element) => element.getBoundingClientRect().top);
+  expect(modelBottom).toBeLessThanOrEqual(statusTop);
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await expect(page.getByTestId('mini-studio-pending')).toContainText(
     'El firmware compila el núcleo C compartido',

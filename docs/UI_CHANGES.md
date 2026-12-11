@@ -37,3 +37,4 @@
 - Changing variant clears simulated ARM and references; the selection persists locally.
 - Studio and Diagnostics show what each profile supports and do not invent Mini pins, calibration, or available hardware. Sand & Copper appearance and all seven app sections are retained.
 - The selector label is visually hidden with an accessible text-only class so it remains available to assistive technology without colliding with header controls. Desktop/mobile production verification is recorded after deployment.
+- Mini Home en m?vil coloca el estado de CAD en flujo normal; la tarjeta ya no se superpone con la fila de estado. El gemelo Original conserva su layout.
