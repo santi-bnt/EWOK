@@ -48,6 +48,6 @@
 | Mini core | Compilation verified | `firmware/esp32-mini` compiles shared C control, runtime, expression, and authentication modules. Authenticated motion protocol is not integrated. |
 | Mini physical outputs | Locked | Build requires `EWOK_MINI_PHYSICAL_OUTPUTS_ENABLED=0`; no GPIO, PWM, or I2C is configured. Exact board, pinout, power budget, calibration, and bench validation are pending. |
 | Shared OLED | Rasterizer implemented | The monochrome 128x64 renderer is shared C and used by the KL25 renderer. Mini currently generates only a RAM framebuffer; it does not drive a physical display. |
-| Web/CI | Local checks complete; remote CI pending | Selector and E2E cover both profiles. GitHub Actions must pass on the commit before publication. |
+| Web/CI | Verified | Local checks and GitHub Actions run 48686027292 pass: software, portable-c/CTest, and all board firmware jobs. |
 
 Acceptance: preserve Original architecture; make Mini primary and clearly in development; invent no model or pins; keep physical outputs and remote movement disabled until power, PWM, and calibration are validated on real hardware.
