@@ -109,6 +109,7 @@ function App() {
     [simCrcErrors, setSimCrcErrors] = useState(0),
     [simReconnects, setSimReconnects] = useState(0);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const noticeTimerRef = useRef<number | undefined>(undefined);
   const dark =
     themeMode === 'dark' ||
     (themeMode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -129,14 +130,27 @@ function App() {
   useEffect(() => {
     localStorage.setItem('ewok-variant', variant);
   }, [variant]);
+  function notify(message: string, durationMs = 2800) {
+    if (noticeTimerRef.current !== undefined) window.clearTimeout(noticeTimerRef.current);
+    setNotice(message);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setNotice('');
+      noticeTimerRef.current = undefined;
+    }, durationMs);
+  }
+  useEffect(
+    () => () => {
+      if (noticeTimerRef.current !== undefined) window.clearTimeout(noticeTimerRef.current);
+    },
+    [],
+  );
   function selectVariant(next: EwokVariantId) {
     setVariant(next);
     setArmed(false);
     setMotion('En reposo');
     setHead(0);
     setJointTargets([0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    setNotice('Variante actualizada · simulación desarmada');
-    window.setTimeout(() => setNotice(''), 2400);
+    notify('Variante actualizada · simulación desarmada', 2400);
   }
   function setJoint(index: number, value: number) {
     const jointId = EWOK_V2_CONTROL_ORDER[index];
@@ -154,8 +168,8 @@ function App() {
     if (name === 'STOP') {
       setMotion('Detenido');
       setArmed(false);
-      setNotice('Parada simulada · desarmado');
-      window.setTimeout(() => setNotice(''), 2800);
+      notify('Parada simulada · desarmado');
+
       return;
     }
     const movement = [
@@ -170,22 +184,20 @@ function App() {
     ];
     if (movement.includes(name)) {
       if (!armed) {
-        setNotice('Arma EWOK en Play para habilitar movimientos simulados');
-        window.setTimeout(() => setNotice(''), 3200);
+        notify('Arma EWOK en Play para habilitar movimientos simulados', 3200);
         return;
       }
       if (name === 'Mirar a la izquierda') setJoint(4, -15);
       if (name === 'Mirar a la derecha') setJoint(4, 15);
       setMotion(name);
-      setNotice(`${name} · solo simulación`);
+      notify(`${name} · solo simulación`);
     } else if (name === 'Dormir') {
       setExpression('Dormido');
       setMotion('En reposo');
     } else if (name === 'Despertar') {
       setExpression('Feliz');
       setMotion('En reposo');
-    } else setNotice(`${name} · solo simulación`);
-    window.setTimeout(() => setNotice(''), 2800);
+    } else notify(`${name} · solo simulación`);
   }
   const header = (
     <header className="topbar">
@@ -726,8 +738,8 @@ function App() {
       return;
     }
     if (!Speech) {
-      setNotice('Este navegador no admite voz · usa las frases manuales');
-      window.setTimeout(() => setNotice(''), 3200);
+      notify('Este navegador no admite voz · usa las frases manuales');
+
       return;
     }
     const recognition = new Speech();
@@ -752,14 +764,12 @@ function App() {
       else if (said.includes('izquierda')) command = 'Girar a la izquierda';
       else if (said.includes('derecha')) command = 'Girar a la derecha';
       if (command) act(command);
-      else setNotice(`No reconocí “${said}” · elige una frase manual`);
+      else notify(`No reconocí “${said}” · elige una frase manual`);
       setVoice(false);
-      window.setTimeout(() => setNotice(''), 3200);
     };
     recognition.onerror = () => {
       setVoice(false);
-      setNotice('No se pudo usar el micrófono · elige una frase manual');
-      window.setTimeout(() => setNotice(''), 3200);
+      notify('No se pudo usar el micrófono · elige una frase manual');
     };
     recognition.onend = () => {
       recognitionRef.current = null;
